@@ -1,0 +1,43 @@
+# The crates the launcher is built from. The launcher itself is its own workspace
+# (launcher/Cargo.toml); the crates below are its path dependencies, and they inherit
+# rust-version, edition, license and the clippy lints from this manifest.
+[workspace]
+exclude = ["launcher"]
+members = [
+    "crates/horizon-addresses",
+    "crates/horizon-bench",
+    "crates/horizon-core",
+    "crates/horizon-cosmetics",
+    "crates/horizon-friends",
+    "crates/horizon-hooks",
+    "crates/horizon-mcp",
+    "crates/horizon-mod-api-gen",
+    "crates/horizon-mods",
+    "crates/horizon-perf-format",
+    "crates/horizon-platform",
+    "crates/horizon-port-pack",
+    "crates/horizon-prepare",
+    "crates/horizon-protocol",
+    "crates/horizon-release-sign",
+    "crates/horizon-server-files",
+    "crates/horizon-shader-api",
+    "crates/horizon-system",
+    "crates/horizon-telemetry",
+    "crates/horizon-theme",
+    "crates/horizon-threads",
+    "crates/horizon-world",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.95"
+
+# Ports mirror vanilla's Java signatures, index loops and nested generic types
+# one to one so they can be checked against the decompiled sources.
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+needless_range_loop = "allow"
+large_enum_variant = "allow"
