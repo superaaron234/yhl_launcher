@@ -9,7 +9,7 @@
 //! The launcher stores the scale in its global [`Settings`] and passes it into
 //! yhll_ui rendering calls. Default is 1.0 (100%).
 
-use gpui::Pixels;
+use gpui::{px, Pixels};
 
 /// Global UI scale multiplier.
 #[derive(Debug, Clone, Copy)]
@@ -24,8 +24,8 @@ impl Scale {
         Self(ratio.max(0.25).min(4.0))
     }
 
-    pub fn scale(self, px: f32) -> Pixels {
-        Pixels(px * self.0)
+    pub fn scale(self, pixels: f32) -> Pixels {
+        px(pixels * self.0)
     }
 }
 

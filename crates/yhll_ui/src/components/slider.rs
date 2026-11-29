@@ -1,6 +1,6 @@
 //! Horizontal slider rendered as track + thumb.
 
-use gpui::{div, prelude::*, px, AnyElement, Pixels};
+use gpui::{div, prelude::*, AnyElement, Pixels, px};
 
 use crate::nine_slice::single_tile;
 use crate::scaling::Scale;
@@ -28,9 +28,8 @@ pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
     let thumb_w = scale.scale(10.0);
     let target_w = scale.scale(state.width);
 
-    // Thumb position: clamped to track minus one thumb-width.
     let max_x = target_w - thumb_w;
-    let x = Pixels((state.value.clamp(0.0, 1.0)) * f32::from(max_x));
+    let x_px = Pixels((state.value.clamp(0.0, 1.0)) * f32::from(max_x));
 
     div()
         .relative()
@@ -50,7 +49,7 @@ pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
             div()
                 .absolute()
                 .top_0()
-                .left(x)
+                .left(x_px)
                 .child(thumb),
         )
         .into_any_element()

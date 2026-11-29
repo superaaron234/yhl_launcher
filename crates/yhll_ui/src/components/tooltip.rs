@@ -1,6 +1,6 @@
 //! Tooltip bubble rendered as a dedicated 9-slice component.
 
-use gpui::AnyElement;
+use gpui::{AnyElement, IntoElement};
 
 use crate::nine_slice::nine_slice;
 use crate::scaling::Scale;

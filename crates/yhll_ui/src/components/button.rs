@@ -1,6 +1,6 @@
 //! A labelled 9-slice button with pointer state feedback.
 
-use gpui::{div, prelude::*, AnyElement, Hsla, Styled};
+use gpui::{div, img, prelude::*, AnyElement, Hsla, IntoElement, px};
 
 use crate::nine_slice::nine_slice;
 use crate::scaling::Scale;
@@ -24,9 +24,6 @@ impl ButtonKind {
 }
 
 /// Build a button element.
-///
-/// The button is `flex_none()` sized to its intrinsic text height; wire
-/// interactive behaviour at the call site (`.on_click(cx.listener(...))`).
 pub fn button(
     kind: ButtonKind,
     text: impl Into<gpui::SharedString>,

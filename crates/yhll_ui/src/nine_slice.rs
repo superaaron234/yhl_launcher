@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use gpui::{div, img, prelude::*, AnyElement, RenderImage};
+use gpui::{div, img, AnyElement, IntoElement, Pixels, px, RenderImage};
 
 use crate::scaling::Scale;
 use crate::sheet::Sheet;
@@ -46,21 +46,13 @@ pub fn init() {
                 continue;
             }
             let tile = rgba.view(rect.x, rect.y, rect.w, rect.h);
-            let owned = tile.to_image();
-            let frame = image::Frame::new(rgba_to_slice(&owned));
+            let owned = tile.to_image(); // RgbaImage
+            let frame = image::Frame::new(owned);
             let render_image = RenderImage::new([frame]);
             cache.insert(name.clone(), (rect.w, rect.h, Arc::new(render_image)));
         }
         cache
     });
-}
-
-fn rgba_to_slice(img: &image::RgbaImage) -> Vec<u8> {
-    let mut out = Vec::with_capacity(img.len());
-    for pixel in img.pixels() {
-        out.extend_from_slice(&pixel.0);
-    }
-    out
 }
 
 fn get_tile(name: &str) -> Option<&'static (u32, u32, Arc<RenderImage>)> {
@@ -87,7 +79,7 @@ pub fn tile_name_simple(comp: Component, state: State) -> String {
     format!("{}_{}", comp.as_str(), state_str)
 }
 
-fn tile_any(
+fn tile_img(
     tile: &Option<(u32, u32, Arc<RenderImage>)>,
     scale: Scale,
 ) -> AnyElement {
@@ -98,6 +90,10 @@ fn tile_any(
             .into_any_element(),
         None => div().into_any_element(),
     }
+}
+
+fn opt_px(v: Option<f32>) -> Option<Pixels> {
+    v.map(px)
 }
 
 /// Renders a 9-slice component. Children are placed in the center cell and
@@ -121,64 +117,49 @@ pub fn nine_slice(
     let b_tile = t(Pos::B);
     let br = t(Pos::BR);
 
-    // Collect fixed sizes from corner/edge tiles (in scaled points).
     let left_w = l_tile.as_ref().map(|(w, _, _)| scale.scale(*w as f32)).unwrap_or_default();
     let right_w = r_tile.as_ref().map(|(w, _, _)| scale.scale(*w as f32)).unwrap_or_default();
     let top_h = t_tile.as_ref().map(|(_, h, _)| scale.scale(*h as f32)).unwrap_or_default();
     let bottom_h = b_tile.as_ref().map(|(_, h, _)| scale.scale(*h as f32)).unwrap_or_default();
 
-    // Each tile is a single absolute-positioned div with an img child.
-    let tile_img = |tile: &Option<(u32, u32, Arc<RenderImage>)>| match tile {
-        Some((w, h, img)) => img(img.clone())
-            .size(px(scale.scale(*w as f32)), px(scale.scale(*h as f32)))
-            .object_fit(gpui::ObjectFit::Fill)
-            .into_any_element(),
-        None => div().into_any_element(),
+    let corner = |tile: Option<(u32, u32, Arc<RenderImage>)>,
+                  top: Option<f32>,
+                  bottom: Option<f32>,
+                  left: Option<f32>,
+                  right: Option<f32>| {
+        div()
+            .absolute()
+            .top(opt_px(top))
+            .bottom(opt_px(bottom))
+            .left(opt_px(left))
+            .right(opt_px(right))
+            .child(tile_img(&tile, scale))
     };
 
-    let corner = |tile, top, bottom, left, right| {
-        div()
-            .absolute()
-            .top(top.map(px))
-            .bottom(bottom.map(px))
-            .left(left.map(px))
-            .right(right.map(px))
-            .child(tile_img(&tile))
-    };
-
-    // Edges stretch along their free axis.
-    let edge_t = || {
-        div()
-            .absolute()
-            .top(px(0.0))
-            .left(px(left_w))
-            .right(px(right_w))
-            .child(tile_img(&t_tile))
-    };
-    let edge_b = || {
-        div()
-            .absolute()
-            .bottom(px(0.0))
-            .left(px(left_w))
-            .right(px(right_w))
-            .child(tile_img(&b_tile))
-    };
-    let edge_l = || {
-        div()
-            .absolute()
-            .left(px(0.0))
-            .top(px(top_h))
-            .bottom(px(bottom_h))
-            .child(tile_img(&l_tile))
-    };
-    let edge_r = || {
-        div()
-            .absolute()
-            .right(px(0.0))
-            .top(px(top_h))
-            .bottom(px(bottom_h))
-            .child(tile_img(&r_tile))
-    };
+    let edge_t = div()
+        .absolute()
+        .top(px(0.0))
+        .left(px(left_w))
+        .right(px(right_w))
+        .child(tile_img(&t_tile, scale));
+    let edge_b = div()
+        .absolute()
+        .bottom(px(0.0))
+        .left(px(left_w))
+        .right(px(right_w))
+        .child(tile_img(&b_tile, scale));
+    let edge_l = div()
+        .absolute()
+        .left(px(0.0))
+        .top(px(top_h))
+        .bottom(px(bottom_h))
+        .child(tile_img(&l_tile, scale));
+    let edge_r = div()
+        .absolute()
+        .right(px(0.0))
+        .top(px(top_h))
+        .bottom(px(bottom_h))
+        .child(tile_img(&r_tile, scale));
 
     let mut outer = div().relative().size_full();
     outer = outer
@@ -186,10 +167,10 @@ pub fn nine_slice(
         .child(corner(tr, Some(0.0), None, None, Some(0.0)))
         .child(corner(bl, None, Some(0.0), Some(0.0), None))
         .child(corner(br, None, Some(0.0), None, Some(0.0)))
-        .child(edge_t())
-        .child(edge_b())
-        .child(edge_l())
-        .child(edge_r());
+        .child(edge_t)
+        .child(edge_b)
+        .child(edge_l)
+        .child(edge_r);
 
     // Center cell: inset by all edges. Contains children.
     let center = div()
@@ -199,10 +180,10 @@ pub fn nine_slice(
         .left(px(left_w))
         .right(px(right_w));
 
-    let center = if let Some((_w, _h, img)) = &c_tile {
+    let center = if let Some((_w, _h, cimg)) = &c_tile {
         center
             .child(
-                img(img.clone())
+                img(cimg.clone())
                     .absolute()
                     .top_0()
                     .left_0()
@@ -228,8 +209,7 @@ pub fn single_tile(name: &str, scale: Scale) -> AnyElement {
     }
 }
 
-/// Render the full sprite sheet tile image as an ImageSource (convenience for
-/// callers that want to slice it themselves, e.g. non-9-slice icons).
+/// Raw sprite sheet as an ImageSource (convenience for external slicing).
 pub fn raw_sheet() -> gpui::ImageSource {
     Sheet::global().image_source()
 }
