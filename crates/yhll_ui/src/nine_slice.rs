@@ -81,7 +81,8 @@ fn tile_any(
 ) -> AnyElement {
     match tile {
         Some((w, h, image)) => img(image.clone())
-            .size(px(scale.scale(*w as f32)), px(scale.scale(*h as f32)))
+            .w(px(scale.scale(*w as f32)))
+            .h(px(scale.scale(*h as f32)))
             .object_fit(gpui::ObjectFit::Fill)
             .into_any_element(),
         None => div().into_any_element(),
@@ -201,7 +202,8 @@ pub fn single_tile(name: &str, scale: Scale) -> AnyElement {
     match get_tile(name) {
         Some((w, h, image)) => img(image.clone())
             .flex_none()
-            .size(px(scale.scale(*w as f32)), px(scale.scale(*h as f32)))
+            .w(px(scale.scale(*w as f32)))
+            .h(px(scale.scale(*h as f32)))
             .into_any_element(),
         None => div().flex_none().into_any_element(),
     }
