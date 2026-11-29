@@ -1,0 +1,202 @@
+JACL v1.0 — YHLMC Assisted Copyleft License for Code
+
+Copyright (c) 2026 YHLMC / superaaron234. All rights reserved.
+
+This software is licensed under the JACL v1.0 ("YHLMC Assisted Copyleft
+License"). The original source repository is maintained at:
+    https://github.com/superaaron234/yhl_launcher
+
+If you received a copy of this software under any other license name (including
+but not limited to MIT, GPL, AGPL, or "public domain"), that license is
+superseded by JACL v1.0 for the purposes of this repository. Only JACL v1.0
+applies to the code portions of yhl_launcher.
+
+
+Section 0 — Definitions
+
+  "Software" means all source code, compiled binaries, scripts, build files,
+  and documentation files (excluding non-code assets covered by LICENSE.JAPL)
+  distributed as part of the yhl_launcher project, including any derivative
+  modifications.
+
+  "Licensor" means the GitHub account superaaron234 and other contributors who
+  have explicitly agreed to license their contributions under JACL v1.0.
+
+  "Commercial Use" means any use of the Software for or in connection with
+  (a) generating revenue, (b) advertising or promoting paid products or
+  services, (c) operating a business, or (d) charging fees for access to the
+  Software or any service built on it. Non-commercial personal use, academic
+  research, and open-source development are NOT Commercial Use.
+
+  "Link" or "Connect" means any establishment of a two-way data flow between
+  a process that contains the Software (or any derivative) and any remote
+  host. This includes but is not limited to: HTTP/HTTPS requests, TCP/UDP
+  sockets, WebSocket connections, native library loading (if the library in
+  turn connects), DNS lookups that resolve to an unauthorized address, and
+  any indirect connection reached through a child process spawned by the
+  Software (such as a Minecraft game instance).
+
+  "Authorized Endpoint" means a URL, domain, IP address range, or network
+  service that is explicitly permitted under one of the two authorization
+  mechanisms described in Section 6.
+
+  "Derivative Work" means any modification, adaptation, translation, or build
+  configuration of the Software, or any program that uses or is linked with
+  the Software, whether statically or dynamically.
+
+
+Section 1 — Grant of Rights (Non-Commercial Only)
+
+Subject to the conditions and restrictions of this License, the Licensor
+hereby grants you a worldwide, royalty-free, non-commercial, revocable
+license to:
+
+  (a) use, study, modify, and copy the Software, for personal or open-source
+      development purposes only;
+
+  (b) redistribute verbatim copies of the Software's source code, provided
+      that this license notice, the copyright header, and the full text of
+      JACL v1.0 are preserved in every redistributed copy;
+
+  (c) redistribute modified Derivative Works, provided that the Derivative
+      Work is also licensed under JACL v1.0 in full, the corresponding
+      source code is made publicly available without restriction, and the
+      Derivative Work clearly states that it is not an official build of
+      yhl_launcher.
+
+ALL RIGHTS NOT EXPLICITLY GRANTED HEREIN ARE RESERVED.
+
+
+Section 2 — Copyleft Obligation
+
+Any copy of the Software or any Derivative Work that you distribute MUST:
+
+  (a) include the full text of JACL v1.0 (this file) and LICENSE.JAPL;
+
+  (b) carry a visible notice identifying the licensor (YHLMC / superaaron234);
+
+  (c) make the corresponding source code available to every recipient of the
+      binary at no cost, either through the same delivery channel or through
+      a publicly accessible repository;
+
+  (d) be licensed under JACL v1.0 or a later version approved in writing by
+      the Licensor. No additional restrictive terms may be added.
+
+
+Section 3 — Prohibition on Commercial Use
+
+Commercial Use of the Software or any Derivative Work is STRICTLY PROHIBITED.
+You may NOT:
+
+  (a) sell, lease, license, sublicense, or distribute the Software for money;
+
+  (b) embed the Software in a product or service that is offered for sale,
+      subscription, or any other form of payment;
+
+  (c) use the Software to run or support a business, including (but not
+      limited to) a Minecraft server hosting business, a launcher fork that
+      charges players for "premium" features, or any paid software service;
+
+  (d) include the Software (or any Derivative Work) in a package that is
+      monetized through ads, in-app purchases, or crypto mining.
+
+If you wish to use the Software commercially, contact the Licensor privately
+through GitHub to negotiate a paid commercial license.
+
+
+Section 4 — Prohibition on Unauthorized Network Connections
+
+You may NOT, directly or indirectly, cause the Software or any Derivative Work
+to Link to any remote host that is not an Authorized Endpoint. This
+prohibition applies to ALL connections initiated by the launcher process AND
+any child process it spawns (including the Minecraft game client). It covers:
+
+  - HTTP/HTTPS APIs for update checks, mod lists, skin servers, or any
+    metadata;
+  - Resource pack and mod downloads;
+  - Authentication servers;
+  - Telemetry or analytics endpoints;
+  - DNS queries that resolve to unauthorized IP ranges;
+  - WebSocket or long-lived game session connections;
+  - Any other form of outbound network access.
+
+Derivative Works MUST strip out or disable any hardcoded or discovered
+endpoints that are not Authorized Endpoints. You may NOT introduce new
+endpoints of your own design.
+
+
+Section 5 — Prohibition on Removing This License
+
+You may NOT remove, obscure, or modify the JACL v1.0 license notice, the
+copyright header, or any reference to this License from the Software or any
+Derivative Work. You may NOT relicense the Software or any Derivative Work
+under a different license.
+
+
+Section 6 — Authorized Endpoints
+
+A remote host is an Authorized Endpoint if AND ONLY IF it satisfies either
+condition (a) or condition (b):
+
+  (a) It is explicitly listed in the README.md of the repository
+      https://github.com/superaaron234/yhl_launcher under the heading
+      "Authorized Endpoints". Any domain, URL, IP range, or network service
+      named there is authorized for use by anyone in the world.
+
+  (b) The Licensor (superaaron234 on GitHub) has granted you specific,
+      individually-targeted permission in a private communication (direct
+      message, email, or other written form). This form of authorization
+      is personal to you and may not be delegated or shared.
+
+ANY endpoint that does not meet (a) or (b) is UNAUTHORIZED. If you are unsure,
+assume the endpoint is unauthorized and remove it.
+
+Note: the Licensor may update the README.md Authorized Endpoints list at any
+time. Subsequent versions of this Software published by the Licensor will
+reflect the current list. You are responsible for keeping your Derivative
+Works in sync with the most recent published list.
+
+
+Section 7 — Updates to This License
+
+The Licensor may publish revised versions of JACL from time to time. A
+revision will carry a version number. Once you have accepted a version, you
+may continue under the same version indefinitely. You may also migrate to
+any later version published by the Licensor.
+
+This License does not grant you any trademark or brand rights to "YHLMC",
+"YHL Launcher", "yhl_launcher", "Horizon Launcher", or any associated logos,
+color schemes, or slogans.
+
+
+Section 8 — Warranty and Liability
+
+THIS SOFTWARE IS PROVIDED "AS IS" WITHOUT ANY WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+LICENSOR OR ANY CONTRIBUTOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE USE OF OR
+INABILITY TO USE THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+DAMAGE.
+
+
+Section 9 — Termination
+
+Your rights under this License will terminate automatically if you fail to
+comply with any of its terms (including Section 3, Section 4, or Section 6)
+and do not cure that failure within 30 days of being notified by the Licensor.
+
+Upon termination, you must destroy all copies of the Software and any
+Derivative Works in your possession or control.
+
+
+Section 10 — Severability
+
+If any provision of this License is held to be unenforceable for any reason,
+such provision shall be reformed only to the extent necessary to make it
+enforceable, and the remaining provisions shall continue in full force and
+effect.
+
+---
+
+Full text of JACL v1.0 © 2026 YHLMC. Last revised 2026-11-29.

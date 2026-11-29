@@ -1,0 +1,112 @@
+JAPL v1.0 — YHLMC Asset Restriction License for Non-Code Assets
+
+Copyright (c) 2026 YHLMC / superaaron234. All rights reserved.
+
+This file ("JAPL v1.0") covers all non-code assets distributed as part of
+yhl_launcher. The companion license for code is LICENSE.JACL ("JACL v1.0").
+
+A non-exhaustive list of asset types covered by JAPL v1.0 includes:
+  - Images (PNG, JPG, WEBP, GIF, BMP, ICO)
+  - Textures, tile sheets, sprite sheets
+  - Font files (TTF, OTF, WOFF/WOFF2)
+  - Audio files (OGG, WAV, MP3, FLAC)
+  - Animations, video clips
+  - 3D model files (.glb, .gltf, .obj, .usd)
+  - Color palettes, icons, logos, UI layouts
+  - Any other binary data file that is not source code
+
+If you received any asset from yhl_launcher under a different license (such
+as MIT, CC-BY, or "public domain"), JAPL v1.0 supersedes that license for the
+purposes of this repository.
+
+
+Section 0 — Definitions (mirror JACL v1.0)
+
+  "Asset" means any non-code file listed above that is distributed as part of
+  yhl_launcher, including derivative exports, modifications, or re-saves of
+  the same visual/audio content.
+
+  "Licensor" means the GitHub account superaaron234 and other contributors.
+
+  "Commercial Use", "Link", and "Authorized Endpoint" have the same meanings
+  as defined in JACL v1.0, Section 0.
+
+
+Section 1 — Grant of Rights
+
+Subject to all restrictions in this License (Section 2 through Section 6), you
+may view the Assets and use them for personal or open-source development only.
+You may redistribute the Assets ONLY when they remain bundled and embedded
+inside a software package that complies with both JACL v1.0 AND JAPL v1.0.
+
+You MAY NOT redistribute, republish, or publish the Assets as standalone files
+or as components of any other project, library, game engine, or asset store,
+regardless of whether that project is open source or proprietary.
+
+
+Section 2 — Commercial Use Prohibition (absolute)
+
+Commercial Use of the Assets — in any form, standalone or bundled — is STRICTLY
+PROHIBITED. This is even more restrictive than the code license (JACL v1.0).
+
+Specifically, you may NOT:
+  (a) sell, license, or sublicense any Asset file or a derivative of it;
+  (b) ship any Asset inside a paid game, app, launcher, or modpack;
+  (c) upload any Asset to an asset marketplace, NFT platform, or stock site;
+  (d) train an AI model on any Asset, or export any Asset for use by a
+      generative-AI tool or image-augmentation pipeline;
+  (e) include any Asset in a YouTube, Twitch, Bilibili, or other public video
+      or stream that monetizes through ads, subscriptions, or donations
+      without prior written consent from the Licensor.
+
+If you would like to use these assets outside of the personal/open-source
+scope, contact superaaron234 on GitHub.
+
+
+Section 3 — Prohibition on Unauthorized Network Connections
+
+The Assets themselves are static data files and do not initiate network
+connections. However:
+
+  - You may NOT modify an Asset to embed URLs, IP addresses, or other
+    references that resolve to an Unauthorized Endpoint (per JACL v1.0,
+    Section 6).
+
+  - You may NOT repackage an Asset inside a container, archive, or bundle
+    that additionally links to Unauthorized Endpoints.
+
+  - You may NOT create a new launcher skin, texture pack, or addon that
+    substitutes any yhl_launcher Asset and at the same time introduces new
+    network calls to Unauthorized Endpoints.
+
+All other network connection restrictions are governed by JACL v1.0 Section 4.
+
+
+Section 4 — Attribution
+
+If you redistribute the Assets (bundled inside a compliant JACL-licensed
+package), you MUST preserve the Licensor attribution in a clearly visible
+location. Suggested wording:
+    "Visual assets © YHLMC, licensed under JAPL v1.0. See LICENSE.JAPL."
+
+
+Section 5 — Warranty and Liability
+
+AS WITH JACL v1.0, THE ASSETS ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY
+KIND. SEE JACL v1.0 SECTION 8 FOR THE FULL DISCLAIMER.
+
+
+Section 6 — Termination
+
+Your rights under JAPL v1.0 terminate concurrently with termination under
+JACL v1.0 (see JACL v1.0 Section 9). All other provisions of JACL v1.0 that
+are not explicitly duplicated here apply by reference to the Assets.
+
+
+Section 7 — Severability
+
+See JACL v1.0 Section 10.
+
+---
+
+Full text of JAPL v1.0 © 2026 YHLMC. Last revised 2026-11-29.

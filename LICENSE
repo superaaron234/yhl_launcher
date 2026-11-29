@@ -1,3 +1,26 @@
+THIS LICENSE FILE IS OBSOLETE.
+
+The yhl_launcher project no longer uses the MIT License. All code and
+non-code assets are governed by custom licenses:
+
+  - LICENSE.JACL   — YHLMC Assisted Copyleft License for CODE
+  - LICENSE.JAPL   — YHLMC Asset Restriction License for NON-CODE ASSETS
+
+Please read those two files in their entirety before using or distributing
+any part of yhl_launcher. They contain significant restrictions that the
+MIT License did not, including a prohibition on commercial use and a
+restriction on outbound network connections.
+
+For quick-reference, see also:
+  https://github.com/superaaron234/yhl_launcher/blob/main/LICENSE.JACL
+  https://github.com/superaaron234/yhl_launcher/blob/main/LICENSE.JAPL
+  https://github.com/superaaron234/yhl_launcher#authorized-endpoints
+
+The original MIT License text below is preserved for archival reasons only
+and does NOT apply to the current state of this repository.
+
+----- Original MIT License (archival only, NOT active) -----
+
 MIT License
 
 Copyright (c) 2026 Ludovic Marie and the Horizon contributors
