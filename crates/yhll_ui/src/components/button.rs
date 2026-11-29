@@ -1,6 +1,6 @@
 //! A labelled 9-slice button with pointer state feedback.
 
-use gpui::{div, img, prelude::*, AnyElement, Hsla, IntoElement, px};
+use gpui::{div, prelude::*, AnyElement, Hsla, IntoElement};
 
 use crate::nine_slice::nine_slice;
 use crate::scaling::Scale;
@@ -37,8 +37,8 @@ pub fn button(
             .items_center()
             .justify_center()
             .size_full()
-            .px(px(scale.scale(8.0)))
-            .py(px(scale.scale(4.0)))
+            .px(scale.scale_f(8.0))
+            .py(scale.scale_f(4.0))
             .text_color(text_color)
             .child(text)
     })

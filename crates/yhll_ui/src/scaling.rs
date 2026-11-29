@@ -1,15 +1,10 @@
 //! UI scale support.
 //!
-//! The user-facing "UI scale" setting (50%, 100%, 200%) translates directly
-//! into a float multiplier applied to every pixel value emitted by yhll_ui.
-//! Base pixel values are always the original sprite sheet values (the PNG is
-//! authored at 1×), and multiplying by `scale` gives the final rendered size
-//! in logical points.
-//!
-//! The launcher stores the scale in its global [`Settings`] and passes it into
-//! yhll_ui rendering calls. Default is 1.0 (100%).
+//! The user-facing "UI scale" setting (50%, 100%, 200%) multiplies pixel
+//! values before they're handed to GPUI. The base values inside `Scale::scale`
+//! are always the original sprite sheet values (the PNG is authored at 1×).
 
-use gpui::{px, Pixels};
+use gpui::px;
 
 /// Global UI scale multiplier.
 #[derive(Debug, Clone, Copy)]
@@ -24,8 +19,19 @@ impl Scale {
         Self(ratio.max(0.25).min(4.0))
     }
 
-    pub fn scale(self, pixels: f32) -> Pixels {
+    /// Convert a sprite-sheet pixel value (at 1×) into GPUI `Pixels`.
+    ///
+    /// Use this for positions and sizes that get passed to `.top()`, `.left()`,
+    /// `.w()`, `.h()`, `.size()`, etc. — they all accept `Pixels`, so the
+    /// caller does **not** need to wrap the result with `px()` again.
+    pub fn scale(self, pixels: f32) -> gpui::Pixels {
         px(pixels * self.0)
+    }
+
+    /// Same as [`Self::scale`], but returns raw `f32` for callers that need
+    /// it (e.g. `.px()` / `.py()` padding methods on div, which take `f32`).
+    pub fn scale_f(self, pixels: f32) -> f32 {
+        pixels * self.0
     }
 }
 
