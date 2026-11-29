@@ -5271,7 +5271,7 @@ impl Render for Launcher {
                         yh::button::button(yh::button::ButtonKind::Cube, *label,
                             if active { gpui::rgb(0xffffff).into() } else { gpui::rgb(0x1a1a1a).into() }, scale)
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_mouse_down_out(cx.listener(move |this, _: &MouseDownEvent, _, cx| {
                         if this.page.canonical() != p.canonical() {
                             this.page = *p;
                             this.switches += 1;
@@ -5355,6 +5355,7 @@ impl Launcher {
             Page::Shop => "充值",
             Page::Account => "账号",
             Page::Settings => "设置",
+            _ => unreachable!("canonical() maps legacy variants to canonical ones"),
         };
         div()
             .size_full()
