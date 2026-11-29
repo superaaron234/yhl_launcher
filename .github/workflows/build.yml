@@ -1,0 +1,88 @@
+name: build
+
+# yhl_launcher: the Horizon launcher, built on GitHub's macOS runners.
+#
+# A private repository bills macOS runners at 10x, so a push builds the Apple Silicon app only; the
+# Intel build is a manual dispatch input and is skipped (no runner is allocated for a skipped matrix
+# entry) unless asked for.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      x64:
+        description: Also build the Intel (x86_64) app — an extra macOS runner at 10x minutes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: macos-latest
+    timeout-minutes: 120
+    if: matrix.arch == 'arm64' || inputs.x64
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x64
+            target: x86_64-apple-darwin
+    env:
+      HORIZON_TELEMETRY_URL: "off"
+      TARGET: ${{ matrix.target }}
+      BIN: target/${{ matrix.target }}/release/horizon-launcher
+    defaults:
+      run:
+        working-directory: launcher
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+          key: macos-${{ matrix.arch }}
+      - name: Metal shaders at build time, or at run time without the Metal toolchain
+        run: |
+          if ! xcrun metal --version > /dev/null 2>&1; then
+            echo "::notice::No Metal toolchain on this runner: GPUI compiles its shaders at run time"
+            echo "LAUNCHER_FEATURES=gpui_platform/runtime_shaders" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        run: |
+          if [[ -n "${LAUNCHER_FEATURES:-}" ]]; then
+            cargo build --release --locked --target "$TARGET" --features "$LAUNCHER_FEATURES"
+          else
+            cargo build --release --locked --target "$TARGET"
+          fi
+      - name: Only system libraries
+        run: |
+          others=$(otool -L "$BIN" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/Library/)' || true)
+          [[ -z "$others" ]] || { echo "::error::links $others"; exit 1; }
+      - name: Version
+        run: '"$BIN" --version'
+      - name: Package Horizon.app (zip and dmg, ad-hoc signed)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg"
+          "$RUNNER_TEMP/dmg/bin/pip" install --quiet dmgbuild==1.6.5
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          DMGBUILD="$RUNNER_TEMP/dmg/bin/dmgbuild" \
+            ../packaging/macos/package.sh "$BIN" "$version" out ${{ matrix.arch }}
+          rm -rf out/Horizon.app
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: horizon-launcher-macos-${{ matrix.arch }}
+          path: launcher/out/*
+          if-no-files-found: error
