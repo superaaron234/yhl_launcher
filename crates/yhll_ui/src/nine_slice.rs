@@ -1,22 +1,15 @@
 //! 9-slice rendering engine.
 //!
-//! Cuts the 257×234 sprite sheet into individual tile images at module init,
-//! then assembles a 9-slice component out of 9 absolutely positioned `div`s
-//! when rendering.
-//!
-//! Stretch rules:
-//!
-//! | Position | Horizontal | Vertical | Size source |
-//! |----------|-----------|----------|-------------|
-//! | TL / TR / BL / BR | fixed | fixed | tile's own width/height |
-//! | L / R | fixed width, flex height | flex | tile's own width; height = 100% minus corners |
-//! | T / B | flex width | fixed height | tile's own height; width = 100% minus corners |
-//! | C | flex | flex | fills the remaining inset |
+//! Cuts the 257×234 sprite sheet into individual tile images at module init
+//! and assembles a 9-slice component out of 9 absolutely positioned `div`s
+//! when rendering. The image crate's `view()` extension method is not always
+//! available, so we crop tiles by iterating rows of source pixels and copying
+//! them into a fresh [`image::RgbaImage`].
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use gpui::{div, img, AnyElement, IntoElement, Pixels, px, RenderImage};
+use gpui::{div, img, prelude::*, AnyElement, IntoElement, Pixels, px, RenderImage};
 
 use crate::scaling::Scale;
 use crate::sheet::Sheet;
@@ -28,8 +21,7 @@ type TileCache = HashMap<String, (u32, u32, Arc<RenderImage>)>;
 static TILES: OnceLock<TileCache> = OnceLock::new();
 
 /// One-time initialization. Call from your `App::new` before any yhll_ui
-/// components are rendered. Safe to call multiple times; the inner cache is
-/// populated exactly once.
+/// components are rendered. Safe to call multiple times.
 pub fn init() {
     TILES.get_or_init(|| {
         let sheet = Sheet::global();
@@ -45,9 +37,16 @@ pub fn init() {
             if rect.x + rect.w > sheet_w || rect.y + rect.h > sheet_h {
                 continue;
             }
-            let tile = rgba.view(rect.x, rect.y, rect.w, rect.h);
-            let owned = tile.to_image(); // RgbaImage
-            let frame = image::Frame::new(owned);
+            // Manual crop — `image::RgbaImage::view` requires the "view" feature
+            // which we deliberately keep off to stay minimal.
+            let mut cropped = image::RgbaImage::new(rect.w, rect.h);
+            for y in 0..rect.h {
+                for x in 0..rect.w {
+                    let src = rgba.get_pixel(rect.x + x, rect.y + y);
+                    *cropped.get_pixel_mut(x, y) = *src;
+                }
+            }
+            let frame = image::Frame::new(cropped);
             let render_image = RenderImage::new([frame]);
             cache.insert(name.clone(), (rect.w, rect.h, Arc::new(render_image)));
         }
@@ -69,7 +68,7 @@ pub fn tile_name(comp: Component, state: State, pos: Pos) -> String {
     format!("{}_{}_{}", comp.as_str(), state_str, pos)
 }
 
-/// Simple single-tile name (for option boxes, toggles, sliders, icons).
+/// Simple single-tile name (option boxes, toggles, sliders, icons).
 pub fn tile_name_simple(comp: Component, state: State) -> String {
     let state_str = match state {
         State::NoClick => "noclick",
@@ -84,7 +83,7 @@ fn tile_img(
     scale: Scale,
 ) -> AnyElement {
     match tile {
-        Some((w, h, img)) => img(img.clone())
+        Some((w, h, image)) => img(image.clone())
             .size(px(scale.scale(*w as f32)), px(scale.scale(*h as f32)))
             .object_fit(gpui::ObjectFit::Fill)
             .into_any_element(),
@@ -97,8 +96,7 @@ fn opt_px(v: Option<f32>) -> Option<Pixels> {
 }
 
 /// Renders a 9-slice component. Children are placed in the center cell and
-/// therefore receive the remaining space after all 8 border/edge cells are
-/// laid out.
+/// receive whatever space remains after the 8 border/edge cells are laid out.
 pub fn nine_slice(
     comp: Component,
     state: State,
@@ -172,7 +170,7 @@ pub fn nine_slice(
         .child(edge_l)
         .child(edge_r);
 
-    // Center cell: inset by all edges. Contains children.
+    // Center cell: inset by all edges.
     let center = div()
         .absolute()
         .top(px(top_h))
@@ -201,15 +199,10 @@ pub fn nine_slice(
 /// A single non-9-slice tile (icon, checkbox, toggle, slider thumb).
 pub fn single_tile(name: &str, scale: Scale) -> AnyElement {
     match get_tile(name) {
-        Some((w, h, img)) => img(img.clone())
+        Some((w, h, image)) => img(image.clone())
             .flex_none()
             .size(px(scale.scale(*w as f32)), px(scale.scale(*h as f32)))
             .into_any_element(),
         None => div().flex_none().into_any_element(),
     }
-}
-
-/// Raw sprite sheet as an ImageSource (convenience for external slicing).
-pub fn raw_sheet() -> gpui::ImageSource {
-    Sheet::global().image_source()
 }

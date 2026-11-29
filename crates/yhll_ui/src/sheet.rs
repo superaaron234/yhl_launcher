@@ -2,18 +2,9 @@
 //!
 //! Parses `assets/yhll_ui.json` once and exposes a lookup table from tile name
 //! (e.g. `"cube_noclick_TL"`) to its source rectangle inside the 257×234 PNG.
-//!
-//! The PNG itself is registered once by `register_png` and cached as a
-//! `gpui::ImageSource`; rendering code consumes the cached image and uses
-//! [`Sheet::rect_of`] to pick source rectangles.
 
 use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
-
-use gpui::{AnyElement, ImageSource};
-
-const SHEET_PNG: &[u8] = include_bytes!("../assets/yhll_ui.png");
-const SHEET_JSON: &str = include_str!("../assets/yhll_ui.json");
+use std::sync::OnceLock;
 
 /// A rectangle inside the sprite sheet (in source pixels).
 #[derive(Debug, Clone, Copy)]
@@ -48,10 +39,13 @@ pub struct Sheet {
     pub width: u32,
     pub height: u32,
     /// `tile_name → source rect` map. Empty-name entries are discarded.
-    tiles: HashMap<String, Rect>,
-    /// Global tile registration: register with GPUI once.
+    pub tiles: HashMap<String, Rect>,
+    /// Raw PNG bytes (257×234 RGBA).
     png_bytes: &'static [u8],
 }
+
+const SHEET_PNG: &[u8] = include_bytes!("../assets/yhll_ui.png");
+const SHEET_JSON: &str = include_str!("../assets/yhll_ui.json");
 
 impl Sheet {
     fn parse() -> Self {
@@ -82,13 +76,8 @@ impl Sheet {
         self.tiles.get(name).copied()
     }
 
-    /// Raw PNG bytes (257×234 RGBA).
+    /// Raw PNG bytes (257×234 RGBA) — caller owns decoding.
     pub fn png_bytes(&self) -> &'static [u8] {
         self.png_bytes
-    }
-
-    /// The raw sprite sheet as a GPUI ImageSource.
-    pub fn image_source(&self) -> ImageSource {
-        ImageSource::from_bytes(self.png_bytes)
     }
 }
