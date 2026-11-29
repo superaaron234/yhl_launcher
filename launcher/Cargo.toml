@@ -9,6 +9,8 @@ description = "Downloads, prepares and starts Horizon builds"
 [workspace]
 
 [dependencies]
+# YHLMC pixel-art 9-slice UI kit for our new launcher look.
+yhll_ui = { path = "../crates/yhll_ui" }
 # The catalog and mod-owned trait injections share their generation rules.
 horizon-mod-api-gen = { path = "../crates/horizon-mod-api-gen" }
 # GPUI Fast (longbridge/gpui-fast): Zed's GPUI with retained views and cached scroll layers, under

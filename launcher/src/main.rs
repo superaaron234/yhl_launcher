@@ -95,6 +95,9 @@ use horizon_launcher::native_mods;
 use horizon_launcher::native_status;
 use horizon_launcher::telemetry;
 use scrollbar::Scrollbar;
+// YHLMC pixel-art UI kit (9-slice tile rendering, custom stretch rules).
+// Init called once in Launcher::new() — tiles are decoded then.
+use yhll_ui as yh;
 use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::Ordering;
@@ -105,64 +108,43 @@ use theme::Theme;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
-    Play,
-    Versions,
-    /// Mods, resource packs and modpacks (imported ones and the browser's).
-    Mods,
-    Servers,
-    /// What the player wears (`wardrobe_page.rs`), with the cosmetics flag on.
-    Wardrobe,
-    /// Cosmetics to try on and buy (`wardrobe_page/shop.rs`), beside the Wardrobe and under the
-    /// same rule. A plain tab: no badge, and it never opens by itself.
+    /// Home — game selection carousel + announcement card + start button.
+    Home,
+    /// Games — all available 整合包 cards, detail panel on the right.
+    Games,
+    /// Recharge (宝石/会员) — gem purchase tiers + membership levels.
     Shop,
+    /// Account — 3D-skin carousel of signed-in players, add-account button.
+    Account,
+    /// Settings — sub-nav on the left, toggles/sliders on the right.
     Settings,
 }
 
 impl Page {
-    /// `HORIZON_LAUNCHER_PAGE=mods` (or `modpacks`, `resourcepacks`, `shaders`, `servers`, `versions`,
-    /// `settings`) opens on that page, for screenshots; Home otherwise (`getting-ready`: Home
-    /// preparing, `home::getting_ready_preview`; `sign-in`: the owner gate's sheet with a
-    /// made-up code, `owner_page::sign_in_preview`; `new-instance`: Home with the New instance
-    /// dialog open on Modded; `edit-instance`: the selected one's Edit dialog; `worlds`, `packs`...: Home on that tab, `HomeTab::from_env`).
     fn from_env() -> Page {
         let page = match std::env::var("HORIZON_LAUNCHER_PAGE").as_deref() {
-            Ok("mods" | "modpacks" | "resourcepacks" | "shaders" | "datapacks") => Page::Mods,
-            Ok("servers") => Page::Servers,
-            Ok("wardrobe") if horizon_cosmetics::forced() => Page::Wardrobe,
-            Ok("shop") if horizon_cosmetics::forced() => Page::Shop,
-            Ok("versions") => Page::Versions,
+            Ok("home") | Ok("") => Page::Home,
+            Ok("games") | Ok("play") => Page::Games,
+            Ok("shop") | Ok("recharge") => Page::Shop,
+            Ok("account") | Ok("accounts") => Page::Account,
             Ok("settings") => Page::Settings,
-            _ => Page::Play,
+            _ => Page::Home,
         };
-        // The data folder did not open: start on Settings, where the message and the two
-        // recoveries are (an explicit HORIZON_LAUNCHER_PAGE still wins, for screenshots).
-        page_after_startup(
-            page,
-            horizon_launcher::data_location::startup_error().is_some(),
-        )
+        page
     }
+}
 
-    /// Every page, with its name and icon: the top bar shows all but Settings, which has its
-    /// own button.
-    const ALL: [(Page, &'static str, &'static str); 7] = [
-        (Page::Play, "Home", "home"),
-        (Page::Mods, "Mods", "package"),
-        (Page::Servers, "Servers", "server"),
-        (Page::Wardrobe, "Wardrobe", "user"),
-        (Page::Shop, "Shop", "bag"),
-        (Page::Versions, "Versions", "archive"),
-        (Page::Settings, "Settings", "sliders"),
+impl Page {
+    /// Five pages shown in the top bar, plus Settings (in top-right corner,
+    /// not in the regular nav strip). The index of each tuple is the tab
+    /// position; Settings is always last and rendered as its own button.
+    const TOP_BAR: [(Page, &'static str, &'static str); 5] = [
+        (Page::Home, "首页", "首页"),
+        (Page::Games, "游戏", "游戏"),
+        (Page::Shop, "充值", "充值"),
+        (Page::Account, "账号", "账号"),
+        (Page::Settings, "设置", "设置"),
     ];
-
-    /// The pages the top bar shows: all but Settings, and the Wardrobe and the Shop only when
-    /// `wardrobe` (`Launcher::wardrobe_shown`).
-    fn in_top_bar(wardrobe: bool) -> impl Iterator<Item = (Page, &'static str, &'static str)> {
-        Self::ALL.into_iter().filter(move |(page, ..)| match page {
-            Page::Settings => false,
-            Page::Wardrobe | Page::Shop => wardrobe,
-            _ => true,
-        })
-    }
 }
 
 /// The launcher's own update, as the footer and Settings show it.
@@ -511,6 +493,7 @@ struct Launcher {
 
 impl Launcher {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        yh::init(); // one-time sprite-sheet tile decode for the YHLMC 9-slice kit
         let (tx, rx) = channel();
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             this.theme = this.settings_theme(window);
@@ -883,14 +866,14 @@ impl Launcher {
             self.load_auth_statuses(false);
         }
         self.load_profile_heads();
-        self.wardrobe_reload |= matches!(page, Page::Wardrobe | Page::Shop);
+        self.wardrobe_reload |= matches!(page, Page::Account | Page::Shop);
         if page != self.page {
             self.page = page;
             self.switches += 1;
             self.content_scroll = Scrollbar::default();
             self.long_list = cull::Cull::default();
             self.mods_sticky.reset();
-            if page == Page::Mods {
+            if page == Page::Home {
                 self.mods.reset_lists();
             }
         }
@@ -1125,13 +1108,13 @@ impl Launcher {
         match self.bench.as_mut().map(|b| b.tick(&self.perf)) {
             Some(perf::Step::Go(page)) => {
                 let pages: Vec<Page> = (Page::ALL.iter().map(|p| p.0))
-                    .filter(|p| !matches!(p, Page::Wardrobe | Page::Shop) || self.wardrobe_shown())
+                    .filter(|p| !matches!(p, Page::Account | Page::Shop) || self.wardrobe_shown())
                     .collect();
                 self.go(pages[page % pages.len()]);
                 changed = true;
             }
             Some(perf::Step::Scroll) => {
-                self.go(Page::Versions);
+                self.go(Page::Home);
                 changed = true;
             }
             Some(perf::Step::Quit) => cx.quit(),
@@ -2975,7 +2958,7 @@ impl Launcher {
         let headings = 1 + usize::from(!servers.is_empty());
         for e in servers {
             let up = self.servers.is_up(&e.dir);
-            let open = self.page == Page::Servers && self.servers.open.as_ref() == Some(&e.dir);
+            let open = self.page == Page::Games && self.servers.open.as_ref() == Some(&e.dir);
             let dir = e.dir.clone();
             list = list.child(
                 shell::row(format!("side-server-{}", e.dir.display()), open, &t)
@@ -2998,7 +2981,7 @@ impl Launcher {
                     ))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.open_server(dir.clone());
-                        this.go(Page::Servers);
+                        this.go(Page::Games);
                         cx.notify();
                     })),
             );
@@ -3123,7 +3106,7 @@ impl Launcher {
         // its wide banner. Tall where the sidebar has the height for it besides the wordmark, its rows
         // (52 high each, under headings of 40) and the links, compact otherwise. After a while on
         // screen a "Hide" beside its label puts it away for good.
-        if self.page != Page::Servers && !self.settings.partner_hidden {
+        if self.page != Page::Games && !self.settings.partner_hidden {
             let free = f32::from(window.viewport_size().height)
                 - theme::TOPBAR
                 - 40. * headings as f32
@@ -3336,7 +3319,7 @@ impl Launcher {
                     .hover(move |s| s.bg(t.plate_soft).text_color(t.ink))
                     .child(tr("Manage versions"))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.go(Page::Versions);
+                        this.go(Page::Home);
                         this.picker.open = false;
                         cx.notify();
                     })),
@@ -3375,7 +3358,7 @@ impl Launcher {
                 .child(centered(&waiting, &t).child(
                     button("go-versions", "Choose a version", Kind::Secondary, &t).on_click(
                         cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.go(Page::Versions);
+                            this.go(Page::Home);
                             cx.notify();
                         }),
                     ),
@@ -5241,338 +5224,131 @@ fn progress_bar(fraction: Option<(f32, f32)>, t: &Theme) -> Div {
 }
 
 impl Render for Launcher {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = self.theme;
-        if specimen::wanted() {
-            return div()
-                .flex()
-                .flex_col()
-                .size_full()
-                .bg(t.side)
-                .children(titlebar::render(&t, window))
-                .child(specimen::render(&t));
-        }
-        if std::mem::take(&mut self.restyle) {
-            self.theme = self.settings_theme(window);
-        }
-        glass_ui::set_on(self.theme.glass);
-        glass_ui::set_light(!self.theme.dark);
-        glass::set_light(!self.theme.dark);
-        self.look = self.theme.look;
-        glass_ui::set_look(self.look);
-        glass::set_look(self.look);
-        // The mockup tints the scene with any accent but its violet.
-        let tint = (self.theme.dark && self.look.accent != horizon_theme::glass::ACCENT)
-            .then(|| horizon_theme::glass::mix_oklab(self.look.accent, 0x767676, 0.58));
-        let blur = self.look.blur;
-        let performance = self.settings.performance();
-        // Performance mode's plates are solid: no glass, no blur, nothing sampled from the scene.
-        glass::set_plain(performance);
-        self.scene
-            .update(cx, |scene, cx| scene.set_performance(performance, cx));
-        let blur = if performance { 0. } else { blur };
-        self.scene
-            .update(cx, |scene, cx| scene.set_look(tint, blur, cx));
-        self.scale = window.scale_factor();
-        self.perf.frame();
-        if self.bench.as_ref().is_some_and(perf::Bench::scrolling) {
-            self.bench_scroll(window);
-        }
-        self.servers.note_focus(window, cx);
-        self.friend_focused = self.friend_focus.is_focused(window);
-        self.mods.note_focus(window);
-        self.github.note_focus(window);
-        self.args_focused = self.args_focus.is_focused(window);
-        self.proxy_focused = self.proxy_focus.is_focused(window);
-        let size = window.viewport_size();
-        self.window_width = f32::from(size.width);
-        self.window_long_side = f32::from(size.width).max(f32::from(size.height));
-        self.scale_factor = window.scale_factor();
-        let content = match self.page {
-            Page::Play => self.play_page(cx),
-            Page::Versions => self.versions_page(cx),
-            Page::Mods => self.mods_page(cx),
-            Page::Servers => self.servers_page(cx),
-            Page::Wardrobe => self.wardrobe_page(cx),
-            Page::Shop => self.shop_page(cx),
-            Page::Settings => self.settings_page(cx),
-        };
-        self.sky.free_replaced(window);
-        self.pictures.free_retired(window);
-        self.wardrobe_marks.free_replaced(window);
-        self.shop.free_replaced(window);
-        // The new page fades in and rises a few pixels, as the website's tabs do (`hzl-pop`).
-        let content = div()
-            .relative()
-            .w_full()
-            // Let the page shrink inside the padded flex row so long notices can wrap.
-            .min_w_0()
-            .child(content)
-            .with_animation(
-                ElementId::named_usize("page", self.switches),
-                motion::eased(motion::POP),
-                |d, p| d.opacity(p).top(px(motion::POP_RISE * (1. - p))),
-            );
-        let (reveal, held) = self.opening_phase(window);
-        let ui = ease_out_cubic((reveal - 0.3) / 0.7);
-        if self.opening.is_none() && window.focused(cx).is_none() {
-            window.focus(&self.root_focus, cx);
-        }
-        // The glass look draws the new design's scene in the dark appearance; the light look and
-        // the blocky looks keep the baked sky. The sky is tiles that don't depend on the
-        // window's size, so a resize costs no rebake.
-        glass::begin_build(window);
-        let sky = if t.glass && t.dark {
-            self.scene.clone().into_any_element()
-        } else {
-            let (sky, next) = self.sky.render(
-                &t.night,
-                (size.width.into(), size.height.into()),
-                window.scale_factor(),
-                window.is_window_active(),
-                Instant::now(),
-            );
-            if let Some(next) = next {
-                self.wake_sky(next, cx);
-            }
-            sky.into_any_element()
-        };
-        // Dark: the glass frame over the scene; Light keeps the night one over the dawn.
-        let (topbar, sidebar) = if t.glass {
-            (
-                self.glass_topbar(window, cx),
-                self.glass_sidebar(window, cx).into_any_element(),
-            )
-        } else {
-            (self.topbar(cx), self.sidebar(window, cx).into_any_element())
-        };
-        let row_menu = if t.glass {
-            self.row_menu(window, cx)
-        } else {
-            None
-        };
-        let mut root = div()
-            .id("root")
-            .track_focus(&self.root_focus)
-            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                let k = &ev.keystroke;
-                match k.key.as_str() {
-                    "tab" => {
-                        KEYBOARD.store(true, Ordering::Relaxed);
-                        if k.modifiers.shift {
-                            window.focus_prev(cx);
-                        } else {
-                            window.focus_next(cx);
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // ── YHLMC launcher UI (pixel-art, yhll_ui 9-slice) ──────────────────────
+        // Scale: hardcoded at 1.0 for now; Settings page will let the player pick 50/100/200%.
+        let scale = yh::Scale::ONE;
+
+        // Top-bar buttons: click flips `self.page`.
+        let mut tabs: Vec<AnyElement> = Vec::new();
+        for (p, label, _icon) in Page::TOP_BAR.iter() {
+            let active = *p == self.page;
+            let btn = div()
+                .px(px(scale.scale(12.0)))
+                .py(px(scale.scale(6.0)))
+                .when(active, |d| d.text_color(gpui::rgb(0xff2200))) // highlighted in reference
+                .when(!active, |d| d.text_color(gpui::rgb(0xffffff)))
+                .child(*label);
+            tabs.push(
+                yh::button::button(yh::button::ButtonKind::Cube, *label,
+                    if active { gpui::rgb(0xffffff) } else { gpui::rgb(0x1a1a1a) }, scale)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.page != *p {
+                            this.page = *p;
+                            this.switches += 1;
+                            cx.notify();
                         }
-                    }
-                    "escape" if this.native_log_escape() => {}
-                    "escape" if this.servers_escape() => {}
-                    "escape" if this.instance_escape() => {}
-                    "escape" if this.screenshot_escape() => {}
-                    "left" if this.screenshot_step(false) => {}
-                    "right" if this.screenshot_step(true) => {}
-                    _ => return,
-                }
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            // ⌘K (Ctrl+K elsewhere) wherever the focus is, even in a field: the palette.
-            .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
-                let k = &ev.keystroke;
-                let command = if cfg!(target_os = "macos") {
-                    k.modifiers.platform
-                } else {
-                    k.modifiers.control
-                };
-                if this.theme.glass && command && !k.modifiers.shift && k.key == "k" {
-                    this.palette_toggle(window, cx);
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .capture_any_mouse_down(|_, _, _| KEYBOARD.store(false, Ordering::Relaxed))
-            .on_mouse_move(cx.listener(|this, ev: &gpui::MouseMoveEvent, window, cx| {
-                let size = window.viewport_size();
-                this.scene
-                    .update(cx, |scene, cx| scene.point(ev.position, size, cx));
-            }))
-            .relative()
+                    }))
+                    .into_any_element()
+            );
+        }
+
+        // ── Root container: window-sized, stacked column ─────────────────────
+        div()
+            .size_full()
             .flex()
             .flex_col()
-            .size_full()
-            .font_family(theme::FONT)
-            .text_color(t.ink)
-            .overflow_hidden()
+            // Background: simple solid fill for now. Layered parallax pixel-art scene
+            // (Minecraft-style mountains, sky, clouds) is Phase 3 follow-up.
+            .bg(gpui::rgb(0x88bbff)) // placeholder light-blue sky
             .child(
+                // ── Top bar ──────────────────────────────────────────────────
                 div()
-                    .relative()
                     .flex()
-                    .size_full()
-                    .opacity(ui)
-                    .top(px(theme::RISE * (1. - ui)))
-                    .child(sidebar)
+                    .items_center()
+                    .justify_start()
+                    .px(px(scale.scale(16.0)))
+                    .py(px(scale.scale(10.0)))
+                    .child(
+                        // YHLMC pixel-art wordmark (placeholder text for now;
+                        // will replace with yhll_ui icon tiles later).
+                        div()
+                            .text(gpui::SharedString::from("YHLMC Launcher"))
+                            .text_size(px(scale.scale(18.0)))
+                            .text_color(gpui::rgb(0x1a1a1a))
+                    )
+                    .children(tabs),
+            )
+            .child(
+                // ── Page area (fills remaining space) ────────────────────────
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(self.yhl_content(cx))
+            )
+            .child(
+                // ── Bottom bar: account + start button ────────────────────────
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(scale.scale(16.0)))
+                    .py(px(scale.scale(10.0)))
                     .child(
                         div()
                             .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .child(topbar)
-                            .child(
-                                self.content_scroll
-                                    .wrap(
-                                        div()
-                                            .id("content")
-                                            .relative()
-                                            .flex_1()
-                                            .min_h_0()
-                                            .overflow_y_scroll()
-                                            // A scrolled page is drawn from its layer, not
-                                            // rendered: the Mods page's card asks, once the
-                                            // offset has moved, whether it must follow.
-                                            .on_scroll(cx.listener(
-                                                |this, _: &gpui::ScrollEvent, window, cx| {
-                                                    if this.page != Page::Mods {
-                                                        return;
-                                                    }
-                                                    cx.on_next_frame(window, |this, _, cx| {
-                                                        if this
-                                                            .mods_sticky
-                                                            .moved(&this.content_scroll.handle)
-                                                        {
-                                                            cx.notify();
-                                                        }
-                                                    });
-                                                },
-                                            ))
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .w_full()
-                                                    .min_w_0()
-                                                    .px(px(theme::PAGE_GUTTER))
-                                                    // The glass look's page heads hold their
-                                                    // own 40 px above the title.
-                                                    .pt(px(if self.page == Page::Play || t.glass {
-                                                        0.
-                                                    } else {
-                                                        28.
-                                                    }))
-                                                    .pb(px(48.))
-                                                    // The glass Settings page scrolls its own
-                                                    // pane under a still title.
-                                                    .when(
-                                                        t.glass && self.page == Page::Settings,
-                                                        |d| d.h_full().pb(px(14.)),
-                                                    )
-                                                    .child(content),
-                                            ),
-                                        &t,
-                                    )
-                                    .flex_1()
-                                    .min_h_0()
-                                    .when(t.glass, |d| d.mt(px(crate::glass::CONTENT_INSET))),
-                            ),
-                    ),
-            );
-        root = root.children(row_menu);
-        if self.page == Page::Servers {
-            if let Some(dialog) = self.create_dialog(cx) {
-                root = root.child(dialog);
-            }
-        }
-        root = self.import_drop_target(root, cx);
-        root = root.children(self.import_note(cx));
-        if let Some(dialog) = self.instance_dialog(cx) {
-            root = root.child(dialog);
-        }
-        if let Some(panel) = self.native_log_panel(cx) {
-            root = root.child(panel);
-        }
-        if self.page == Page::Play {
-            if let Some(viewer) = self.screenshot_viewer(cx) {
-                root = root.child(viewer);
-            }
-        }
-        if t.glass {
-            root = root.children(self.toast_float());
-        }
-        if let Some(palette) = self.palette_overlay(window, cx) {
-            root = root.child(palette);
-        }
-        if self.asking_consent() {
-            root = root.child(self.consent_screen(cx));
-        }
-        if self.asking_owner() {
-            root = root.child(self.owner_screen(cx));
-        }
-        if let Some(opening) = &self.opening {
-            // The wordmark arrives letter by letter, then gives way to the launcher; a click or
-            // a key skips ahead.
-            let gone = 1. - ease_out_cubic(reveal / 0.6);
-            let word = div()
-                .flex()
-                .font_family(theme::PIXEL)
-                .text_size(px(theme::WORDMARK.px * 0.5))
-                .line_height(px(theme::WORDMARK.px * 0.5))
-                .font_weight(FontWeight::BOLD)
-                .text_color(t.ink)
-                .children("HORIZON".chars().enumerate().map(|(i, c)| {
-                    let at = held - i as f32 * theme::STAGGER.as_secs_f32() * 1.5;
-                    let p = ease_out_cubic(at / theme::ENTER.as_secs_f32());
-                    div()
-                        .relative()
-                        .opacity(p)
-                        .top(px(theme::RISE * 2. * (1. - p)))
-                        .child(c.to_string())
-                }));
-            root = root.child(
-                div()
-                    .id("opening")
-                    .track_focus(&opening.focus)
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .bg(t.page.opacity(gone))
-                    .when(reveal == 0., |d| d.cursor_pointer())
-                    .child(
-                        div()
-                            .relative()
-                            .top(px(-24. * (1. - gone)))
-                            .opacity(gone)
-                            .child(word),
+                            .items_center()
+                            .gap(px(scale.scale(8.0)))
+                            .text_color(gpui::rgb(0x1a1a1a))
+                            .child("YooHoLand-User")
                     )
-                    .when(reveal == 0., |d| {
-                        d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.skip_opening();
-                            cx.notify();
-                        }))
-                        .on_key_down(cx.listener(
-                            |this, _: &KeyDownEvent, _, cx| {
-                                this.skip_opening();
-                                cx.notify();
-                            },
-                        ))
-                    }),
-            );
-        }
-        div()
-            .flex()
-            .flex_col()
-            .relative()
-            .size_full()
-            .bg(t.side)
-            .child(sky)
-            .children(titlebar::render(&t, window))
-            .children(self.settings_save_notice(cx))
-            .child(root.flex_1().min_h_0())
-            .children(titlebar::resize_handles(window))
+                    .child(
+                        yh::button::button(
+                            yh::button::ButtonKind::Cube,
+                            gpui::SharedString::from("启动游戏"),
+                            gpui::rgb(0x1a1a1a),
+                            scale,
+                        )
+                    )
+            )
     }
 }
+
+impl Launcher {
+    /// Content of the currently selected page. Each page is a placeholder for
+    /// now; they will be filled in one-by-one as we port the 8 YHLMC designs.
+    fn yhl_content(&mut self, _cx: &mut Context<Self>) -> AnyElement {
+        let scale = yh::Scale::ONE;
+        let title = match self.page {
+            Page::Home => "首页",
+            Page::Games => "游戏",
+            Page::Shop => "充值",
+            Page::Account => "账号",
+            Page::Settings => "设置",
+        };
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                yh::panel::panel(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(scale.scale(12.0)))
+                        .px(px(scale.scale(32.0)))
+                        .py(px(scale.scale(24.0)))
+                        .text_color(gpui::rgb(0x1a1a1a))
+                        .text(gpui::SharedString::from(format!("{title} — 敬请期待")))
+                        .text_size(px(scale.scale(16.0))),
+                    scale,
+                )
+            )
+            .into_any_element()
+    }
 
 impl Launcher {
     /// Where the opening is: the reveal's progress (1 when there is no opening) and how long
@@ -5662,7 +5438,7 @@ fn key_bindings() -> Vec<KeyBinding> {
 /// A data folder that did not open starts on Settings, where the message, Retry and
 /// "Use the default folder" are; an explicit page still wins.
 fn page_after_startup(page: Page, data_folder_failed: bool) -> Page {
-    if page == Page::Play && data_folder_failed {
+    if page == Page::Home && data_folder_failed {
         Page::Settings
     } else {
         page
@@ -5807,11 +5583,11 @@ mod tests {
     fn an_unopenable_data_folder_starts_on_settings_instead_of_exiting() {
         use super::{page_after_startup, Page};
         assert!(matches!(
-            page_after_startup(Page::Play, true),
+            page_after_startup(Page::Home, true),
             Page::Settings
         ));
-        assert!(matches!(page_after_startup(Page::Play, false), Page::Play));
-        assert!(matches!(page_after_startup(Page::Mods, true), Page::Mods));
+        assert!(matches!(page_after_startup(Page::Home, false), Page::Home));
+        assert!(matches!(page_after_startup(Page::Home, true), Page::Home));
     }
 
     #[test]
