@@ -163,8 +163,8 @@ impl Page {
 
     /// Pages that appear in the top bar when wardrobe is shown (no difference
     /// in YHLMC — all five are always visible).
-    fn in_top_bar(_wardrobe_shown: bool) -> [(Page, &'static str, &'static str); 5] {
-        Self::TOP_BAR
+    fn in_top_bar(_wardrobe_shown: bool) -> Vec<(Page, &'static str, &'static str)> {
+        Self::TOP_BAR.to_vec()
     }
 
     /// Five pages shown in the top bar, plus Settings (in top-right corner,
@@ -5266,10 +5266,13 @@ impl Render for Launcher {
         for (p, label, _icon) in Page::TOP_BAR.iter() {
             let active = *p == self.page;
             tabs.push(
-                yh::button::button(yh::button::ButtonKind::Cube, *label,
-                    if active { gpui::rgb(0xffffff) } else { gpui::rgb(0x1a1a1a) }, scale)
+                div()
+                    .child(
+                        yh::button::button(yh::button::ButtonKind::Cube, *label,
+                            if active { gpui::rgb(0xffffff).into() } else { gpui::rgb(0x1a1a1a).into() }, scale)
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.page != *p {
+                        if this.page.canonical() != p.canonical() {
                             this.page = *p;
                             this.switches += 1;
                             cx.notify();
@@ -5333,7 +5336,7 @@ impl Render for Launcher {
                         yh::button::button(
                             yh::button::ButtonKind::Cube,
                             gpui::SharedString::from("启动游戏"),
-                            gpui::rgb(0x1a1a1a),
+                            gpui::rgb(0x1a1a1a).into(),
                             scale,
                         )
                     )
@@ -5346,7 +5349,7 @@ impl Launcher {
     /// now; they will be filled in one-by-one as we port the 8 YHLMC designs.
     fn yhl_content(&mut self, _cx: &mut Context<Self>) -> AnyElement {
         let scale = yh::Scale::ONE;
-        let title = match self.page {
+        let title = match self.page.canonical() {
             Page::Home => "首页",
             Page::Games => "游戏",
             Page::Shop => "充值",
