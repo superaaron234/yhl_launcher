@@ -14,30 +14,30 @@ mod console_page;
 mod cull;
 mod datapacks_page;
 mod export_page;
-mod frame;
+# mod frame;  // DISABLED
 mod game_tools;
-mod github_mods_page;
-mod glass;
-mod glass_account;
-mod glass_home;
-mod glass_home_lists;
-mod glass_home_mods;
-mod glass_home_packs;
-mod glass_home_tabs;
-mod glass_instance;
-mod glass_instance_java;
-mod glass_palette;
-mod glass_settings;
-mod glass_shot_blur;
-mod glass_toast;
-mod glass_ui;
-mod glass_versions;
-mod home;
-mod home_tabs;
-mod import_page;
+# mod github_mods_page;  // DISABLED
+# mod glass;  // DISABLED
+# mod glass_account;  // DISABLED
+# mod glass_home;  // DISABLED
+# mod glass_home_lists;  // DISABLED
+# mod glass_home_mods;  // DISABLED
+# mod glass_home_packs;  // DISABLED
+# mod glass_home_tabs;  // DISABLED
+# mod glass_instance;  // DISABLED
+# mod glass_instance_java;  // DISABLED
+# mod glass_palette;  // DISABLED
+# mod glass_settings;  // DISABLED
+# mod glass_shot_blur;  // DISABLED
+# mod glass_toast;  // DISABLED
+# mod glass_ui;  // DISABLED
+# mod glass_versions;  // DISABLED
+# mod home;  // DISABLED
+# mod home_tabs;  // DISABLED
+# mod import_page;  // DISABLED
 mod instance_icons;
-mod instance_mods;
-mod instances_page;
+# mod instance_mods;  // DISABLED
+# mod instances_page;  // DISABLED
 mod internet;
 mod language_page;
 mod launch_page;
@@ -47,7 +47,7 @@ mod markdown;
 mod mcp;
 mod microsoft;
 mod modpacks_page;
-mod mods_page;
+# mod mods_page;  // DISABLED
 mod mods_project;
 mod motion;
 mod multiplayer_page;
@@ -64,7 +64,7 @@ mod profile_heads;
 mod scene;
 mod screenshots_page;
 mod scrollbar;
-mod servers_page;
+# mod servers_page;  // DISABLED
 #[cfg(windows)]
 mod setup_page;
 mod shell;
@@ -76,7 +76,7 @@ mod switch_page;
 mod theme;
 mod themes_page;
 mod titlebar;
-mod wardrobe_page;
+# mod wardrobe_page;  // DISABLED
 mod while_playing;
 mod worlds_page;
 
@@ -135,6 +135,15 @@ impl Page {
 }
 
 impl Page {
+    /// Complete list of all pages (for benchmarks / cycling).
+    const ALL: [(Page, &'static str, &'static str); 5] = Self::TOP_BAR;
+
+    /// Pages that appear in the top bar when wardrobe is shown (no difference
+    /// in YHLMC — all five are always visible).
+    fn in_top_bar(_wardrobe_shown: bool) -> impl IntoIterator<Item = (Page, &'static str, &'static str)> {
+        Self::TOP_BAR
+    }
+
     /// Five pages shown in the top bar, plus Settings (in top-right corner,
     /// not in the regular nav strip). The index of each tuple is the tab
     /// position; Settings is always last and rendered as its own button.
@@ -5233,12 +5242,6 @@ impl Render for Launcher {
         let mut tabs: Vec<AnyElement> = Vec::new();
         for (p, label, _icon) in Page::TOP_BAR.iter() {
             let active = *p == self.page;
-            let btn = div()
-                .px(px(scale.scale(12.0)))
-                .py(px(scale.scale(6.0)))
-                .when(active, |d| d.text_color(gpui::rgb(0xff2200))) // highlighted in reference
-                .when(!active, |d| d.text_color(gpui::rgb(0xffffff)))
-                .child(*label);
             tabs.push(
                 yh::button::button(yh::button::ButtonKind::Cube, *label,
                     if active { gpui::rgb(0xffffff) } else { gpui::rgb(0x1a1a1a) }, scale)
@@ -5267,14 +5270,14 @@ impl Render for Launcher {
                     .flex()
                     .items_center()
                     .justify_start()
-                    .px(px(scale.scale(16.0)))
-                    .py(px(scale.scale(10.0)))
+                    .px(scale.scale(16.0))
+                    .py(scale.scale(10.0))
                     .child(
                         // YHLMC pixel-art wordmark (placeholder text for now;
                         // will replace with yhll_ui icon tiles later).
                         div()
-                            .text(gpui::SharedString::from("YHLMC Launcher"))
-                            .text_size(px(scale.scale(18.0)))
+                            .child("YHLMC Launcher")
+                            .text_size(scale.scale(18.0))
                             .text_color(gpui::rgb(0x1a1a1a))
                     )
                     .children(tabs),
@@ -5293,13 +5296,13 @@ impl Render for Launcher {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .px(px(scale.scale(16.0)))
-                    .py(px(scale.scale(10.0)))
+                    .px(scale.scale(16.0))
+                    .py(scale.scale(10.0))
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(scale.scale(8.0)))
+                            .gap(scale.scale(8.0))
                             .text_color(gpui::rgb(0x1a1a1a))
                             .child("YooHoLand-User")
                     )
@@ -5338,12 +5341,12 @@ impl Launcher {
                         .flex()
                         .flex_col()
                         .items_center()
-                        .gap(px(scale.scale(12.0)))
-                        .px(px(scale.scale(32.0)))
-                        .py(px(scale.scale(24.0)))
+                        .gap(scale.scale(12.0))
+                        .px(scale.scale(32.0))
+                        .py(scale.scale(24.0))
                         .text_color(gpui::rgb(0x1a1a1a))
-                        .text(gpui::SharedString::from(format!("{title} — 敬请期待")))
-                        .text_size(px(scale.scale(16.0))),
+                        .text_size(scale.scale(16.0))
+                        .child(format!("{title} — 敬请期待")),
                     scale,
                 )
             )
