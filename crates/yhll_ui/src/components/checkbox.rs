@@ -1,6 +1,6 @@
 //! Checkbox (yes/no option box) rendered as a single 16×16 tile.
 
-use gpui::{AnyElement, Pixels, px};
+use gpui::AnyElement;
 
 use crate::nine_slice::single_tile;
 use crate::scaling::Scale;

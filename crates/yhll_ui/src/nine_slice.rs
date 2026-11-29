@@ -38,11 +38,11 @@ pub fn init() {
 }
 
 fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
-    let json_bytes = include_bytes!("assets/yhll_ui.json");
+    let json_bytes = include_bytes!("../assets/yhll_ui.json");
     let json_str = std::str::from_utf8(json_bytes).expect("yhll_ui.json is not UTF-8");
     let sheet: Sheet = serde_json::from_str(json_str).expect("yhll_ui.json parse failed");
 
-    let png_bytes = include_bytes!("assets/yhll_ui.png");
+    let png_bytes = include_bytes!("../assets/yhll_ui.png");
     let img = image::load_from_memory_with_format(png_bytes, image::ImageFormat::Png)
         .expect("yhll_ui.png failed to load");
     let rgba = img.to_rgba8();
@@ -188,7 +188,7 @@ fn edge_right(name: &str, scale: Scale) -> AnyElement {
     }
 }
 
-fn center_fill(name: &str, scale: Scale) -> AnyElement {
+fn center_fill(name: &str, _scale: Scale) -> AnyElement {
     match get_tile(name) {
         Some((_, _, image)) => img(image.clone())
             .absolute()

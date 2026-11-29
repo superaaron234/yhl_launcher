@@ -1,6 +1,6 @@
 //! 8×8 pixel icons drawn directly from the sprite sheet.
 
-use gpui::{AnyElement, Pixels, px};
+use gpui::AnyElement;
 
 use crate::nine_slice::single_tile;
 use crate::scaling::Scale;
