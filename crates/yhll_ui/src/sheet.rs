@@ -1,83 +1,27 @@
-//! Sprite sheet metadata loader.
+//! JSON manifest for the sprite sheet.
 //!
-//! Parses `assets/yhll_ui.json` once and exposes a lookup table from tile name
-//! (e.g. `"cube_noclick_TL"`) to its source rectangle inside the 257×234 PNG.
+//! Matches the structure emitted by whatever tool produced `yhll_ui.json`.
+//! The tile sheet is authored at 1× (257 × 234 px) so Scale multiplies
+//! these values at render time.
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use serde::{Deserialize, Serialize};
 
-/// A rectangle inside the sprite sheet (in source pixels).
-#[derive(Debug, Clone, Copy)]
+/// Single tile rectangle.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 pub struct Rect {
+    #[serde(rename = "x")]
     pub x: u32,
+    #[serde(rename = "y")]
     pub y: u32,
+    #[serde(rename = "w")]
     pub w: u32,
+    #[serde(rename = "h")]
     pub h: u32,
 }
 
-/// Parsed JSON part entry.
-#[derive(Debug, serde::Deserialize)]
-struct Part {
-    #[serde(default)]
-    name: String,
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
-}
-
-/// Top-level JSON shape.
-#[derive(Debug, serde::Deserialize)]
-struct SheetJson {
-    parts: Vec<Part>,
-}
-
-/// Full parsed sheet. Use [`Sheet::global`] for the singleton.
-#[derive(Debug)]
+/// Root JSON document: a map of tile name → rect.
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Sheet {
-    /// sprite sheet dimensions (source pixels).
-    pub width: u32,
-    pub height: u32,
-    /// `tile_name → source rect` map. Empty-name entries are discarded.
-    pub tiles: HashMap<String, Rect>,
-    /// Raw PNG bytes (257×234 RGBA).
-    png_bytes: &'static [u8],
-}
-
-const SHEET_PNG: &[u8] = include_bytes!("../assets/yhll_ui.png");
-const SHEET_JSON: &str = include_str!("../assets/yhll_ui.json");
-
-impl Sheet {
-    fn parse() -> Self {
-        let parsed: SheetJson = serde_json::from_str(SHEET_JSON)
-            .expect("yhll_ui.json failed to parse");
-        let mut tiles = HashMap::with_capacity(parsed.parts.len());
-        for p in parsed.parts {
-            if p.name.is_empty() {
-                continue;
-            }
-            tiles.insert(p.name, Rect { x: p.x, y: p.y, w: p.w, h: p.h });
-        }
-        Self {
-            width: 257,
-            height: 234,
-            tiles,
-            png_bytes: SHEET_PNG,
-        }
-    }
-
-    pub fn global() -> &'static Sheet {
-        static GLOBAL: OnceLock<Sheet> = OnceLock::new();
-        GLOBAL.get_or_init(Sheet::parse)
-    }
-
-    /// Look up the source rect for a given tile name, or `None` if unknown.
-    pub fn rect_of(&self, name: &str) -> Option<Rect> {
-        self.tiles.get(name).copied()
-    }
-
-    /// Raw PNG bytes (257×234 RGBA) — caller owns decoding.
-    pub fn png_bytes(&self) -> &'static [u8] {
-        self.png_bytes
-    }
+    /// Map of tile name (e.g. `"cube_normal_TL"`) → source rectangle.
+    pub tiles: std::collections::HashMap<String, Rect>,
 }

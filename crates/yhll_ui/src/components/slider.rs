@@ -1,6 +1,6 @@
 //! Horizontal slider rendered as track + thumb.
 
-use gpui::{div, prelude::*, AnyElement, px};
+use gpui::{div, prelude::*, AnyElement};
 
 use crate::nine_slice::single_tile;
 use crate::scaling::Scale;
@@ -14,7 +14,7 @@ pub struct SliderState {
 }
 
 /// A slider fills the given width. `value` ∈ [0, 1] positions the thumb.
-/// All numeric work is done in f32; `px()` wraps the final values.
+/// All positioning done with Pixels.
 pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
     let track_name = crate::nine_slice::tile_name_simple(Component::SliderTrack, State::Normal);
     let thumb_name = if state.dragging {
@@ -26,23 +26,26 @@ pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
     let track = single_tile(&track_name, scale);
     let thumb = single_tile(&thumb_name, scale);
 
-    let thumb_w_f = scale.scale(10.0).into();
-    let target_w_f: f32 = scale.scale(state.width).into();
-    let max_x_f = (target_w_f - thumb_w_f).max(0.0);
-    let x_f = state.value.clamp(0.0, 1.0) * max_x_f;
-    let h_f = scale.scale(11.0).into();
+    let target_w = scale.scale(state.width);
+    let track_h = scale.scale(11.0);
+    let thumb_w = scale.scale(10.0);
+    let max_x = target_w - thumb_w;
+    let x = scale.scale(state.value.clamp(0.0, 1.0)) + px(0.0);
+    // x is Pixels, but we need value * max_x — do the math in Pixels by
+    // multiplying f32 * Pixels
+    let x_px = gpui::px(state.value.clamp(0.0, 1.0) * (target_w.0 - thumb_w.0).max(0.0));
 
     div()
         .relative()
         .flex_none()
-        .w(px(target_w_f))
-        .h(px(h_f))
+        .w(target_w)
+        .h(track_h)
         .child(
             div()
                 .absolute()
                 .top_0()
                 .left_0()
-                .w(px(target_w_f))
+                .w(target_w)
                 .h_full()
                 .child(track),
         )
@@ -50,7 +53,7 @@ pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
             div()
                 .absolute()
                 .top_0()
-                .left(px(x_f))
+                .left(x_px)
                 .child(thumb),
         )
         .into_any_element()
