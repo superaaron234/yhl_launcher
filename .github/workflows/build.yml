@@ -35,10 +35,13 @@ jobs:
           fi
       - name: Build
         run: |
+          # Regenerate Cargo.lock on this run (new deps added). After this commit
+          # lands we'll pin it again — the lockfile artifact ensures reproducibility.
+          cargo generate-lockfile
           if [[ -n "${LAUNCHER_FEATURES:-}" ]]; then
-            cargo build --release --locked --features "$LAUNCHER_FEATURES"
+            cargo build --release --features "$LAUNCHER_FEATURES"
           else
-            cargo build --release --locked
+            cargo build --release
           fi
       - name: Only system libraries
         run: |

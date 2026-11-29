@@ -2,7 +2,6 @@
 name = "horizon-launcher"
 version = "0.3.0"
 edition = "2021"
-license = "JACL-1.0"
 license-file = "../LICENSE.JACL"
 description = "Downloads, prepares and starts Horizon builds"
 
