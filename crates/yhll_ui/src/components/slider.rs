@@ -1,6 +1,6 @@
 //! Horizontal slider rendered as track + thumb.
 
-use gpui::{div, prelude::*, AnyElement};
+use gpui::{div, prelude::*, AnyElement, px};
 
 use crate::nine_slice::single_tile;
 use crate::scaling::Scale;
@@ -14,7 +14,6 @@ pub struct SliderState {
 }
 
 /// A slider fills the given width. `value` ∈ [0, 1] positions the thumb.
-/// All positioning done with Pixels.
 pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
     let track_name = crate::nine_slice::tile_name_simple(Component::SliderTrack, State::Normal);
     let thumb_name = if state.dragging {
@@ -26,26 +25,24 @@ pub fn slider(state: SliderState, scale: Scale) -> AnyElement {
     let track = single_tile(&track_name, scale);
     let thumb = single_tile(&thumb_name, scale);
 
-    let target_w = scale.scale(state.width);
-    let track_h = scale.scale(11.0);
-    let thumb_w = scale.scale(10.0);
-    let max_x = target_w - thumb_w;
-    let x = scale.scale(state.value.clamp(0.0, 1.0)) + px(0.0);
-    // x is Pixels, but we need value * max_x — do the math in Pixels by
-    // multiplying f32 * Pixels
-    let x_px = gpui::px(state.value.clamp(0.0, 1.0) * (target_w.0 - thumb_w.0).max(0.0));
+    let ratio = scale.0;
+    let target_w_px = px(state.width * ratio);
+    let track_h_px = px(11.0 * ratio);
+    let thumb_w_f = 10.0 * ratio;
+    let max_x_f = (state.width * ratio - thumb_w_f).max(0.0);
+    let x_px = px(state.value.clamp(0.0, 1.0) * max_x_f);
 
     div()
         .relative()
         .flex_none()
-        .w(target_w)
-        .h(track_h)
+        .w(target_w_px)
+        .h(track_h_px)
         .child(
             div()
                 .absolute()
                 .top_0()
                 .left_0()
-                .w(target_w)
+                .w(target_w_px)
                 .h_full()
                 .child(track),
         )

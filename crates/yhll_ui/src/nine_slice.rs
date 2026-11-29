@@ -215,7 +215,7 @@ pub fn nine_slice(
     comp: Component,
     state: State,
     scale: Scale,
-    inner: AnyElement,
+    inner: impl IntoElement,
 ) -> AnyElement {
     let tl = tile_name(comp, state, "TL");
     let tr = tile_name(comp, state, "TR");
