@@ -28,6 +28,14 @@ pub mod scaling;
 pub mod sheet;
 pub mod tile;
 
+// Re-export submodules so callers can use `yh::button::button(...)` etc.
+pub use components::button;
+pub use components::checkbox;
+pub use components::icon;
+pub use components::panel;
+pub use components::slider;
+pub use components::tooltip;
+
 // One-time initialization — call from App::new before rendering anything.
 pub use nine_slice::init;
 

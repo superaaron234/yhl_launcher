@@ -163,7 +163,7 @@ impl Page {
 
     /// Pages that appear in the top bar when wardrobe is shown (no difference
     /// in YHLMC — all five are always visible).
-    fn in_top_bar(_wardrobe_shown: bool) -> impl IntoIterator<Item = (Page, &'static str, &'static str)> {
+    fn in_top_bar(_wardrobe_shown: bool) -> [(Page, &'static str, &'static str); 5] {
         Self::TOP_BAR
     }
 
