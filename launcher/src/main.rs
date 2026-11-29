@@ -5349,6 +5349,7 @@ impl Launcher {
             )
             .into_any_element()
     }
+}
 
 impl Launcher {
     /// Where the opening is: the reveal's progress (1 when there is no opening) and how long
