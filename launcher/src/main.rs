@@ -14,30 +14,30 @@ mod console_page;
 mod cull;
 mod datapacks_page;
 mod export_page;
-# mod frame;  // DISABLED
+// mod frame;  // DISABLED
 mod game_tools;
-# mod github_mods_page;  // DISABLED
-# mod glass;  // DISABLED
-# mod glass_account;  // DISABLED
-# mod glass_home;  // DISABLED
-# mod glass_home_lists;  // DISABLED
-# mod glass_home_mods;  // DISABLED
-# mod glass_home_packs;  // DISABLED
-# mod glass_home_tabs;  // DISABLED
-# mod glass_instance;  // DISABLED
-# mod glass_instance_java;  // DISABLED
-# mod glass_palette;  // DISABLED
-# mod glass_settings;  // DISABLED
-# mod glass_shot_blur;  // DISABLED
-# mod glass_toast;  // DISABLED
-# mod glass_ui;  // DISABLED
-# mod glass_versions;  // DISABLED
-# mod home;  // DISABLED
-# mod home_tabs;  // DISABLED
-# mod import_page;  // DISABLED
+// mod github_mods_page;  // DISABLED
+// mod glass;  // DISABLED
+// mod glass_account;  // DISABLED
+// mod glass_home;  // DISABLED
+// mod glass_home_lists;  // DISABLED
+// mod glass_home_mods;  // DISABLED
+// mod glass_home_packs;  // DISABLED
+// mod glass_home_tabs;  // DISABLED
+// mod glass_instance;  // DISABLED
+// mod glass_instance_java;  // DISABLED
+// mod glass_palette;  // DISABLED
+// mod glass_settings;  // DISABLED
+// mod glass_shot_blur;  // DISABLED
+// mod glass_toast;  // DISABLED
+// mod glass_ui;  // DISABLED
+// mod glass_versions;  // DISABLED
+// mod home;  // DISABLED
+// mod home_tabs;  // DISABLED
+// mod import_page;  // DISABLED
 mod instance_icons;
-# mod instance_mods;  // DISABLED
-# mod instances_page;  // DISABLED
+// mod instance_mods;  // DISABLED
+// mod instances_page;  // DISABLED
 mod internet;
 mod language_page;
 mod launch_page;
@@ -47,7 +47,7 @@ mod markdown;
 mod mcp;
 mod microsoft;
 mod modpacks_page;
-# mod mods_page;  // DISABLED
+// mod mods_page;  // DISABLED
 mod mods_project;
 mod motion;
 mod multiplayer_page;
@@ -64,7 +64,7 @@ mod profile_heads;
 mod scene;
 mod screenshots_page;
 mod scrollbar;
-# mod servers_page;  // DISABLED
+// mod servers_page;  // DISABLED
 #[cfg(windows)]
 mod setup_page;
 mod shell;
@@ -76,7 +76,7 @@ mod switch_page;
 mod theme;
 mod themes_page;
 mod titlebar;
-# mod wardrobe_page;  // DISABLED
+// mod wardrobe_page;  // DISABLED
 mod while_playing;
 mod worlds_page;
 
