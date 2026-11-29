@@ -1,15 +1,14 @@
 //! 9-slice rendering engine.
 //!
-//! Cuts the 257×234 sprite sheet into individual tile images at module init
-//! and assembles a 9-slice component out of 9 absolutely positioned `div`s
-//! when rendering. The image crate's `view()` extension method is not always
-//! available, so we crop tiles by iterating rows of source pixels and copying
-//! them into a fresh [`image::RgbaImage`].
+//! Cuts the 257×234 sprite sheet into individual tile images at module init,
+//! then assembles a 9-slice component out of 9 absolutely positioned `div`s
+//! when rendering. Image tiles are stored as `Arc<RenderImage>` and read
+//! from the shared `TileCache`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use gpui::{div, img, prelude::*, AnyElement, IntoElement, Pixels, px, RenderImage};
+use gpui::{div, img, prelude::*, AnyElement, IntoElement, RenderImage};
 
 use crate::scaling::Scale;
 use crate::sheet::Sheet;
@@ -37,8 +36,6 @@ pub fn init() {
             if rect.x + rect.w > sheet_w || rect.y + rect.h > sheet_h {
                 continue;
             }
-            // Manual crop — `image::RgbaImage::view` requires the "view" feature
-            // which we deliberately keep off to stay minimal.
             let mut cropped = image::RgbaImage::new(rect.w, rect.h);
             for y in 0..rect.h {
                 for x in 0..rect.w {
@@ -78,7 +75,7 @@ pub fn tile_name_simple(comp: Component, state: State) -> String {
     format!("{}_{}", comp.as_str(), state_str)
 }
 
-fn tile_img(
+fn tile_any(
     tile: &Option<(u32, u32, Arc<RenderImage>)>,
     scale: Scale,
 ) -> AnyElement {
@@ -91,8 +88,20 @@ fn tile_img(
     }
 }
 
-fn opt_px(v: Option<f32>) -> Option<Pixels> {
-    v.map(px)
+fn corner(
+    tile: Option<(u32, u32, Arc<RenderImage>)>,
+    top_0: bool,
+    bottom_0: bool,
+    left_0: bool,
+    right_0: bool,
+    scale: Scale,
+) -> AnyElement {
+    let mut d = div().absolute();
+    if top_0 { d = d.top_0(); }
+    if bottom_0 { d = d.bottom_0(); }
+    if left_0 { d = d.left_0(); }
+    if right_0 { d = d.right_0(); }
+    d.child(tile_any(&Some(tile), scale))
 }
 
 /// Renders a 9-slice component. Children are placed in the center cell and
@@ -120,51 +129,42 @@ pub fn nine_slice(
     let top_h = t_tile.as_ref().map(|(_, h, _)| scale.scale(*h as f32)).unwrap_or_default();
     let bottom_h = b_tile.as_ref().map(|(_, h, _)| scale.scale(*h as f32)).unwrap_or_default();
 
-    let corner = |tile: Option<(u32, u32, Arc<RenderImage>)>,
-                  top: Option<f32>,
-                  bottom: Option<f32>,
-                  left: Option<f32>,
-                  right: Option<f32>| {
-        div()
-            .absolute()
-            .top(opt_px(top))
-            .bottom(opt_px(bottom))
-            .left(opt_px(left))
-            .right(opt_px(right))
-            .child(tile_img(&tile, scale))
+    let tile_any_edge = |tile_ref: &Option<(u32, u32, Arc<RenderImage>)>| {
+        tile_any(tile_ref, scale)
     };
 
+    // Edges stretch along their free axis.
     let edge_t = div()
         .absolute()
-        .top(px(0.0))
+        .top_0()
         .left(px(left_w))
         .right(px(right_w))
-        .child(tile_img(&t_tile, scale));
+        .child(tile_any_edge(&t_tile));
     let edge_b = div()
         .absolute()
-        .bottom(px(0.0))
+        .bottom_0()
         .left(px(left_w))
         .right(px(right_w))
-        .child(tile_img(&b_tile, scale));
+        .child(tile_any_edge(&b_tile));
     let edge_l = div()
         .absolute()
-        .left(px(0.0))
+        .left_0()
         .top(px(top_h))
         .bottom(px(bottom_h))
-        .child(tile_img(&l_tile, scale));
+        .child(tile_any_edge(&l_tile));
     let edge_r = div()
         .absolute()
-        .right(px(0.0))
+        .right_0()
         .top(px(top_h))
         .bottom(px(bottom_h))
-        .child(tile_img(&r_tile, scale));
+        .child(tile_any_edge(&r_tile));
 
     let mut outer = div().relative().size_full();
     outer = outer
-        .child(corner(tl, Some(0.0), None, Some(0.0), None))
-        .child(corner(tr, Some(0.0), None, None, Some(0.0)))
-        .child(corner(bl, None, Some(0.0), Some(0.0), None))
-        .child(corner(br, None, Some(0.0), None, Some(0.0)))
+        .child(corner(tl, true, false, true, false, scale))
+        .child(corner(tr, true, false, false, true, scale))
+        .child(corner(bl, false, true, true, false, scale))
+        .child(corner(br, false, true, false, true, scale))
         .child(edge_t)
         .child(edge_b)
         .child(edge_l)
