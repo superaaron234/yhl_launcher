@@ -14,30 +14,30 @@ mod console_page;
 mod cull;
 mod datapacks_page;
 mod export_page;
-// mod frame;  // DISABLED
+mod frame;
 mod game_tools;
-// mod github_mods_page;  // DISABLED
-// mod glass;  // DISABLED
-// mod glass_account;  // DISABLED
-// mod glass_home;  // DISABLED
-// mod glass_home_lists;  // DISABLED
-// mod glass_home_mods;  // DISABLED
-// mod glass_home_packs;  // DISABLED
-// mod glass_home_tabs;  // DISABLED
-// mod glass_instance;  // DISABLED
-// mod glass_instance_java;  // DISABLED
-// mod glass_palette;  // DISABLED
-// mod glass_settings;  // DISABLED
-// mod glass_shot_blur;  // DISABLED
-// mod glass_toast;  // DISABLED
-// mod glass_ui;  // DISABLED
-// mod glass_versions;  // DISABLED
-// mod home;  // DISABLED
-// mod home_tabs;  // DISABLED
-// mod import_page;  // DISABLED
+mod github_mods_page;
+mod glass;
+mod glass_account;
+mod glass_home;
+mod glass_home_lists;
+mod glass_home_mods;
+mod glass_home_packs;
+mod glass_home_tabs;
+mod glass_instance;
+mod glass_instance_java;
+mod glass_palette;
+mod glass_settings;
+mod glass_shot_blur;
+mod glass_toast;
+mod glass_ui;
+mod glass_versions;
+mod home;
+mod home_tabs;
+mod import_page;
 mod instance_icons;
-// mod instance_mods;  // DISABLED
-// mod instances_page;  // DISABLED
+mod instance_mods;
+mod instances_page;
 mod internet;
 mod language_page;
 mod launch_page;
@@ -47,7 +47,7 @@ mod markdown;
 mod mcp;
 mod microsoft;
 mod modpacks_page;
-// mod mods_page;  // DISABLED
+mod mods_page;
 mod mods_project;
 mod motion;
 mod multiplayer_page;
@@ -64,7 +64,7 @@ mod profile_heads;
 mod scene;
 mod screenshots_page;
 mod scrollbar;
-// mod servers_page;  // DISABLED
+mod servers_page;
 #[cfg(windows)]
 mod setup_page;
 mod shell;
@@ -76,7 +76,7 @@ mod switch_page;
 mod theme;
 mod themes_page;
 mod titlebar;
-// mod wardrobe_page;  // DISABLED
+mod wardrobe_page;
 mod while_playing;
 mod worlds_page;
 
@@ -118,19 +118,42 @@ enum Page {
     Account,
     /// Settings — sub-nav on the left, toggles/sliders on the right.
     Settings,
+
+    // ── Legacy variants kept so old glass-theme code compiles ──
+    // They map to the new YHLMC pages at runtime (see `Page::canonical`).
+    /// Legacy "Play" → Home.
+    Play,
+    /// Legacy "Mods" → Games.
+    Mods,
+    /// Legacy "Servers" → Games.
+    Servers,
+    /// Legacy "Versions" → Games.
+    Versions,
+    /// Legacy "Wardrobe" → Account.
+    Wardrobe,
 }
 
 impl Page {
     fn from_env() -> Page {
         let page = match std::env::var("HORIZON_LAUNCHER_PAGE").as_deref() {
-            Ok("home") | Ok("") => Page::Home,
-            Ok("games") | Ok("play") => Page::Games,
+            Ok("home") | Ok("") | Ok("play") => Page::Home,
+            Ok("games") | Ok("mods") | Ok("servers") | Ok("versions") => Page::Games,
             Ok("shop") | Ok("recharge") => Page::Shop,
-            Ok("account") | Ok("accounts") => Page::Account,
+            Ok("account") | Ok("accounts") | Ok("wardrobe") => Page::Account,
             Ok("settings") => Page::Settings,
             _ => Page::Home,
         };
         page
+    }
+
+    /// Map legacy glass-theme variants to the new YHLMC canonical pages.
+    fn canonical(self) -> Page {
+        match self {
+            Page::Play => Page::Home,
+            Page::Mods | Page::Servers | Page::Versions => Page::Games,
+            Page::Wardrobe => Page::Account,
+            other => other,
+        }
     }
 }
 
