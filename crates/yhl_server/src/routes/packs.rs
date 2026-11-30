@@ -117,7 +117,7 @@ fn parse_range(value: &str, total: u64) -> Option<(u64, u64)> {
     }
     let end = match end.trim() {
         "" => total - 1,
-        value => value.parse().ok()?.min(total - 1),
+        value => value.parse::<u64>().ok()?.min(total - 1),
     };
     (end >= start).then_some((start, end))
 }
