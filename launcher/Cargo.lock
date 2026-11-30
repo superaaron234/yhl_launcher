@@ -2799,7 +2799,7 @@ version = "0.1.0"
 
 [[package]]
 name = "horizon-launcher"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
@@ -2856,6 +2856,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "winreg",
  "winresource",
+ "yhll_ui",
  "zip",
 ]
 
@@ -8188,6 +8189,16 @@ dependencies = [
  "dlib",
  "once_cell",
  "pkg-config",
+]
+
+[[package]]
+name = "yhll_ui"
+version = "0.1.0"
+dependencies = [
+ "gpui-fast",
+ "image",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -41,15 +41,7 @@ pub use nine_slice::init;
 pub use scaling::Scale;
 pub use tile::{Component, Icon, Pos, State};
 
-// One-time initialization — call from App::new before rendering anything.
-pub use nine_slice::init;
-
 // Top-level convenience re-exports.
-pub use components::button::{button, ButtonKind};
-pub use components::checkbox::{checkbox, CheckboxState};
-pub use components::icon::icon;
-pub use components::panel::{cube_panel, panel};
-pub use components::slider::{slider, SliderState};
-pub use components::tooltip::tooltip;
-pub use scaling::Scale;
-pub use tile::{Component, Icon, Pos, State};
+pub use components::button::ButtonKind;
+pub use components::panel::{framed_panel, panel};
+pub use components::slider::SliderState;
