@@ -3,7 +3,9 @@
 use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+// `Signer` is the dalek trait that provides `sign`; imported anonymously so it
+// does not clash with this module's own `Signer` type.
+use ed25519_dalek::{Signature, Signer as _, SigningKey, VerifyingKey};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
