@@ -2,7 +2,9 @@
 # (launcher/Cargo.toml); the crates below are its path dependencies, and they inherit
 # rust-version, edition, license and the clippy lints from this manifest.
 [workspace]
-exclude = ["launcher"]
+# `launcher` is its own workspace; `yhl_server` is the backend service, built and
+# tested on its own (see .github/workflows/server.yml).
+exclude = ["launcher", "crates/yhl_server"]
 members = [
     "crates/horizon-addresses",
     "crates/horizon-bench",

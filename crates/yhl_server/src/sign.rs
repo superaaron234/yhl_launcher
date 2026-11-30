@@ -66,6 +66,11 @@ impl Signer {
         hex::encode(self.key.verifying_key().to_bytes())
     }
 
+    /// Raw 32-byte secret key, for writing a freshly generated key to disk.
+    pub fn secret_bytes(&self) -> [u8; 32] {
+        self.key.to_bytes()
+    }
+
     /// Raw 64-byte Ed25519 signature over `message`.
     pub fn sign_raw(&self, message: &[u8]) -> [u8; 64] {
         self.key.sign(message).to_bytes()
