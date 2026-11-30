@@ -78,7 +78,17 @@ fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
         if rect.w == 0 || rect.h == 0 {
             continue;
         }
-        if rect.x + rect.w > sheet_w || rect.y + rect.h > sheet_h {
+        // The sheet was exported with slice guides drawn between the tiles: a
+        // `#00ff1a` row above each tile, `#ff0000` below, `#001aff` to the left
+        // and `#ffe380` to the right. They are annotations, not art, and the
+        // tile's `y` points at the green one. Step over it, or every button and
+        // panel would paint a bright green line along its top edge.
+        let y0 = if starts_with_guide_row(&rgba, rect) {
+            rect.y + 1
+        } else {
+            rect.y
+        };
+        if rect.x + rect.w > sheet_w || y0 + rect.h > sheet_h {
             eprintln!(
                 "yhll_ui: tile {name} ({}x{} at {}, {}) exceeds the {sheet_w}x{sheet_h} sheet",
                 rect.w, rect.h, rect.x, rect.y
@@ -89,7 +99,7 @@ fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
         let mut cropped = image::RgbaImage::new(rect.w, rect.h);
         for y in 0..rect.h {
             for x in 0..rect.w {
-                *cropped.get_pixel_mut(x, y) = *rgba.get_pixel(rect.x + x, rect.y + y);
+                *cropped.get_pixel_mut(x, y) = *rgba.get_pixel(rect.x + x, y0 + y);
             }
         }
         let render = RenderImage::new([image::Frame::new(cropped)]);
@@ -97,6 +107,24 @@ fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
     }
 
     out
+}
+
+/// True when the sheet row at `rect.y` is the packer's green slice guide rather
+/// than part of the tile.
+fn starts_with_guide_row(image: &image::RgbaImage, rect: crate::sheet::Rect) -> bool {
+    let (width, height) = image.dimensions();
+    if rect.y >= height || rect.x >= width {
+        return false;
+    }
+    let end = (rect.x + rect.w).min(width);
+    let mut guide = 0u32;
+    for x in rect.x..end {
+        let p = image.get_pixel(x, rect.y).0;
+        if p[0] == 0 && p[1] == 255 && p[2] == 26 {
+            guide += 1;
+        }
+    }
+    guide * 2 >= rect.w
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
