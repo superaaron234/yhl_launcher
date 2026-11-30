@@ -289,6 +289,7 @@ impl Launcher {
             let color = if active { 0xffffff } else { INK };
             tabs.push(
                 div()
+                    .id(gpui::SharedString::from("yhl-c0"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         if this.page.canonical() != page.canonical() {
                             this.page = page;
@@ -298,7 +299,7 @@ impl Launcher {
                     }))
                     .child(yh::button::button(
                         yh::button::ButtonKind::Cube,
-                        label,
+                        *label,
                         gpui::rgb(color).into(),
                         scale,
                     ))
@@ -330,6 +331,7 @@ impl Launcher {
         let scale = self.yhl_scale();
         let game = self.yhl_game();
         let launch = div()
+            .id(gpui::SharedString::from("yhl-c1"))
             .on_click(cx.listener(|this: &mut Launcher, _: &ClickEvent, _, cx| {
                 this.page = Page::Home;
                 cx.notify();
@@ -400,6 +402,7 @@ impl Launcher {
                     .bg(gpui::rgb(background))
                     .border_1()
                     .border_color(gpui::rgb(BROWN))
+                    .id(gpui::SharedString::from("yhl-c2"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.yhl.game = index;
                         cx.notify();
@@ -472,6 +475,7 @@ impl Launcher {
                                     .child(text(format!("Minecraft {}", game.version), 12., MUTED))
                                     .child(
                                         div()
+                                            .id(gpui::SharedString::from("yhl-c3"))
                                             .on_click(cx.listener(|this: &mut Launcher, _: &ClickEvent, _, cx| {
                                                 this.page = Page::Games;
                                                 cx.notify();
@@ -511,6 +515,7 @@ impl Launcher {
                         .bg(gpui::rgb(if active { ORANGE } else { PAPER }))
                         .border_1()
                         .border_color(gpui::rgb(BROWN))
+                        .id(gpui::SharedString::from("yhl-c4"))
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             this.yhl.game = index;
                             cx.notify();
@@ -673,6 +678,7 @@ impl Launcher {
             .bg(gpui::rgb(if active { ORANGE } else { PAPER }))
             .border_1()
             .border_color(gpui::rgb(BROWN))
+            .id(gpui::SharedString::from("yhl-c5"))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 this.yhl.shop_tab = index;
                 cx.notify();
@@ -750,6 +756,7 @@ impl Launcher {
                             .child(text("每个账号独立保存登录凭据，切换账号不会丢失设置。", 11., MUTED))
                             .child(
                                 div()
+                                    .id(gpui::SharedString::from("yhl-c6"))
                                     .on_click(cx.listener(|_: &mut Launcher, _: &ClickEvent, _, _| {}))
                                     .child(yh::button::button(
                                         yh::button::ButtonKind::Cube,
@@ -781,6 +788,7 @@ impl Launcher {
                     .bg(gpui::rgb(if active { ORANGE } else { PAPER }))
                     .border_1()
                     .border_color(gpui::rgb(BROWN))
+                    .id(gpui::SharedString::from("yhl-c7"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.yhl.settings_tab = index;
                         cx.notify();
@@ -820,6 +828,7 @@ impl Launcher {
                     .flex()
                     .items_center()
                     .gap(px(10.))
+                    .id(gpui::SharedString::from("yhl-c8"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         match which {
                             0 => this.yhl.skip_opening = !this.yhl.skip_opening,
@@ -851,6 +860,7 @@ impl Launcher {
                     .bg(gpui::rgb(if active { ORANGE } else { PAPER_DIM }))
                     .border_1()
                     .border_color(gpui::rgb(BROWN))
+                    .id(gpui::SharedString::from("yhl-c9"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.yhl.ui_scale = value;
                         cx.notify();
@@ -873,6 +883,7 @@ impl Launcher {
                         .flex()
                         .items_center()
                         .gap(px(8.))
+                        .id(gpui::SharedString::from("yhl-c10"))
                         .on_click(cx.listener(|this: &mut Launcher, _: &ClickEvent, _, cx| {
                             this.yhl.parallax = !this.yhl.parallax;
                             cx.notify();
@@ -899,6 +910,7 @@ impl Launcher {
     fn mem_step_button(&self, delta: i32, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
         let scale = self.yhl_scale();
         div()
+            .id(gpui::SharedString::from("yhl-c11"))
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                 let step = delta as i64 * 512;
                 let next = this.yhl.mem_mb as i64 + step;
@@ -958,6 +970,7 @@ impl Launcher {
                         .flex()
                         .items_center()
                         .gap(px(8.))
+                        .id(gpui::SharedString::from("yhl-c12"))
                         .on_click(cx.listener(|this: &mut Launcher, _: &ClickEvent, _, cx| {
                             this.yhl.fullscreen = !this.yhl.fullscreen;
                             cx.notify();

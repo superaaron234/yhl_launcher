@@ -47,7 +47,10 @@ authoritative.
 | `github.com`, `api.github.com` | Source repository, releases, workflows |
 | `githubusercontent.com` | Raw file downloads, Pages |
 | `superaaron234.github.io` | Future project pages |
-| (To be populated: YHLMC private server API, auth service, resource pack host, mod registry) | YHLMC proprietary launcher backend |
+| YHLMC private server API (set with `YHL_SERVER_ADDR`) | Signed pack manifests, pack downloads, update checks, account sessions |
+| `login.microsoftonline.com` | Microsoft account sign-in (OAuth device code) |
+| `user.auth.xboxlive.com`, `xsts.auth.xboxlive.com` | Xbox Live / XSTS token exchange during sign-in |
+| `api.minecraftservices.com` | Minecraft profile lookup after sign-in |
 
 > ⚠️ Any endpoint not listed above is **unauthorized**. If you maintain a
 > fork and need additional endpoints, contact `superaaron234` on GitHub for
@@ -61,8 +64,9 @@ authoritative.
 ```
 yhl_launcher/
 ├── launcher/          # Main application (horizon-launcher binary)
-├── crates/            # Rust library crates (22 path dependencies)
-├── packaging/         # OS-specific packaging scripts (macOS DMG, Linux AppImage)
+├── crates/            # Rust library crates (22 path dependencies + yhll_ui)
+├── crates/yhl_server/ # Backend service: signed packs, updates, account sessions
+├── packaging/         # OS-specific packaging scripts (macOS DMG, Linux AppImage, Windows zip)
 ├── docs/              # Design documents and security notes
 ├── LICENSE            # MIT (archival — NOT active)
 ├── LICENSE.JACL       # Active: code license
