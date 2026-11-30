@@ -106,6 +106,14 @@ impl Component {
             Component::ToolTip => "tool_tip",
         }
     }
+
+    /// Whether the sheet stores `noclick` / `click` / `normal` variants.
+    ///
+    /// `tool_tip` and `slider_ttack` are drawn once, with no state suffix, so their
+    /// tile names are `tool_tip_C` / `slider_ttack` instead of `tool_tip_normal_C`.
+    pub fn has_states(self) -> bool {
+        !matches!(self, Component::ToolTip | Component::SliderTrack)
+    }
 }
 
 /// Named pixel icon from the sprite sheet.

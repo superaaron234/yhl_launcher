@@ -5492,7 +5492,47 @@ fn menus() -> Vec<Menu> {
     ]
 }
 
+/// Panics raised inside an Objective-C callback are converted into an NSException by `objc2`
+/// and abort the process; the macOS crash report then shows only `objc_exception_rethrow` /
+/// `std::terminate`, with no hint of what actually failed. AppKit runs the GPUI start-up
+/// closure from `applicationDidFinishLaunching`, i.e. inside an Apple Event dispatch, so a
+/// panic in `Launcher::new` lands there. Recording every panic first is what makes the next
+/// such crash diagnosable.
+fn install_crash_logging() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(path) = crash_log_path() {
+            use std::io::Write;
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)
+            {
+                let seconds = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let _ = writeln!(file, "[unix {seconds}] panic: {info}");
+            }
+        }
+        previous(info);
+    }));
+}
+
+fn crash_log_path() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
+    let mut dir = std::path::PathBuf::from(home);
+    #[cfg(target_os = "macos")]
+    dir.push("Library/Logs/YHLMC");
+    #[cfg(not(target_os = "macos"))]
+    dir.push(".yhlmc/logs");
+    std::fs::create_dir_all(&dir).ok()?;
+    dir.push("crash.log");
+    Some(dir)
+}
+
 fn main() {
+    install_crash_logging();
     if let Err(error) = console::attach_for_cli() {
         eprintln!("Could not restore the launcher's terminal streams: {error}");
         std::process::exit(1);

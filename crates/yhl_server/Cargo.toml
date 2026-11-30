@@ -1,0 +1,39 @@
+[package]
+name = "yhl_server"
+version = "0.1.0"
+edition = "2021"
+license = "JACL-1.0"
+license-file = "../../LICENSE.JACL"
+description = "YHLMC launcher backend: signed modpack distribution, update checks and Microsoft account authentication"
+publish = false
+
+[[bin]]
+name = "yhl-server"
+path = "src/main.rs"
+
+# Standalone workspace: this crate is deliberately excluded from the launcher's
+# workspace (see the root Cargo.toml `exclude` list) so that a server-side build
+# never affects the launcher release build.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+ed25519-dalek = "2"
+getrandom = "0.2"
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "fs", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = "thin"
+strip = true

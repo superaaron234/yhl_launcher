@@ -38,31 +38,60 @@ pub fn init() {
 }
 
 fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
+    let mut out: HashMap<String, (u32, u32, Arc<RenderImage>)> = HashMap::new();
+
+    // 1. Load the JSON manifest. A bad manifest must degrade to "no tiles", never panic:
+    //    init() runs from Launcher::new inside an ObjC callback, where a Rust panic is
+    //    converted into an uncaught NSException and aborts the whole app.
     let json_bytes = include_bytes!("../assets/yhll_ui.json");
-    let json_str = std::str::from_utf8(json_bytes).expect("yhll_ui.json is not UTF-8");
-    let sheet: Sheet = serde_json::from_str(json_str).expect("yhll_ui.json parse failed");
+    let sheet: Sheet = match std::str::from_utf8(json_bytes)
+        .map_err(|e| e.to_string())
+        .and_then(|text| serde_json::from_str::<Sheet>(text).map_err(|e| e.to_string()))
+    {
+        Ok(sheet) => sheet,
+        Err(error) => {
+            eprintln!("yhll_ui: cannot parse yhll_ui.json ({error}); drawing unskinned UI");
+            return out;
+        }
+    };
 
+    // 2. Decode the PNG.
     let png_bytes = include_bytes!("../assets/yhll_ui.png");
-    let img = image::load_from_memory_with_format(png_bytes, image::ImageFormat::Png)
-        .expect("yhll_ui.png failed to load");
-    let rgba = img.to_rgba8();
+    let rgba = match image::load_from_memory_with_format(png_bytes, image::ImageFormat::Png) {
+        Ok(dynamic) => dynamic.to_rgba8(),
+        Err(error) => {
+            eprintln!("yhll_ui: cannot decode yhll_ui.png ({error}); drawing unskinned UI");
+            return out;
+        }
+    };
 
-    let mut out = HashMap::with_capacity(sheet.tiles.len());
-    for (name, rect) in &sheet.tiles {
+    // 3. Crop every tile. Skip empty or out-of-bounds entries — `get_pixel` panics
+    //    outside the image, and a panic here would abort the app.
+    let (img_w, img_h) = rgba.dimensions();
+    for (name, rect) in sheet.tiles() {
         if rect.w == 0 || rect.h == 0 {
             continue;
         }
+        if rect.x + rect.w > img_w || rect.y + rect.h > img_h {
+            eprintln!(
+                "yhll_ui: tile {name} ({}x{} at {}, {}) exceeds the {img_w}x{img_h} sheet",
+                rect.w, rect.h, rect.x, rect.y
+            );
+            continue;
+        }
+
         let mut cropped = image::RgbaImage::new(rect.w, rect.h);
         for y in 0..rect.h {
             for x in 0..rect.w {
-                let p = rgba.get_pixel(rect.x + x, rect.y + y);
-                *cropped.get_pixel_mut(x, y) = *p;
+                let pixel = rgba.get_pixel(rect.x + x, rect.y + y);
+                *cropped.get_pixel_mut(x, y) = *pixel;
             }
         }
         let frame = image::Frame::new(cropped);
-        let ri = RenderImage::new([frame]);
-        out.insert(name.clone(), (rect.w, rect.h, Arc::new(ri)));
+        let render = RenderImage::new([frame]);
+        out.insert(name, (rect.w, rect.h, Arc::new(render)));
     }
+
     out
 }
 
@@ -82,23 +111,21 @@ fn get_tile(name: &str) -> Option<&'static (u32, u32, Arc<RenderImage>)> {
 }
 
 fn tile_name(comp: Component, state: State, part: &str) -> String {
-    let state_str = match state {
-        State::NoClick => "noclick",
-        State::Click => "click",
-        State::Normal => "normal",
-    };
-    format!("{}_{}_{}", comp.as_str(), state_str, part)
+    if comp.has_states() {
+        format!("{}_{}_{}", comp.as_str(), state.as_str(), part)
+    } else {
+        format!("{}_{}", comp.as_str(), part)
+    }
 }
 
 /// Build a tile name for a *simple* component (no 9-slice suffix — used for
 /// checkboxes, icons, sliders, …).
 pub fn tile_name_simple(comp: Component, state: State) -> String {
-    let state_str = match state {
-        State::NoClick => "noclick",
-        State::Click => "click",
-        State::Normal => "normal",
-    };
-    format!("{}_{}", comp.as_str(), state_str)
+    if comp.has_states() {
+        format!("{}_{}", comp.as_str(), state.as_str())
+    } else {
+        comp.as_str().to_string()
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────
