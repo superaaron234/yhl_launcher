@@ -63,3 +63,38 @@ jobs:
           name: horizon-launcher-macos-arm64
           path: launcher/out/*
           if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: launcher
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+          key: windows-x64
+      - name: Build
+        run: |
+          cargo generate-lockfile
+          cargo build --release
+      - name: Version
+        run: ./target/release/horizon-launcher.exe --version
+      - name: Package
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p dist
+          cp target/release/horizon-launcher.exe dist/
+          cp ../packaging/icons/horizon.ico dist/
+          (cd dist && 7z a ../horizon-launcher-windows-x64.zip . > /dev/null)
+          ls -l horizon-launcher-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: horizon-launcher-windows-x64
+          path: launcher/horizon-launcher-windows-x64.zip
+          if-no-files-found: error

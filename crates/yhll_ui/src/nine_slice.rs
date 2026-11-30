@@ -7,7 +7,7 @@
 //! sprite sheet once at startup.
 
 use gpui::{
-    div, img, prelude::*, AnyElement, IntoElement, ObjectFit, RenderImage,
+    div, img, prelude::*, px, AnyElement, IntoElement, ObjectFit, Pixels, RenderImage,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -254,14 +254,10 @@ pub fn nine_slice(
     let r = tile_name(comp, state, "R");
     let c = tile_name(comp, state, "C");
 
-    let center = div()
-        .absolute()
-        .top_0()
-        .bottom_0()
-        .left_0()
-        .right_0()
-        .child(center_fill(&c, scale))
-        .child(inner);
+    // The content sits in normal flow so the box sizes to what it contains; the nine
+    // tiles are absolutely positioned and stretch to that size. Its padding keeps the
+    // content clear of the border.
+    let inset = corner_inset(&tl, &tr, scale);
 
     div()
         .relative()
@@ -273,8 +269,18 @@ pub fn nine_slice(
         .child(edge_bottom(&b, scale))
         .child(edge_left(&l, scale))
         .child(edge_right(&r, scale))
-        .child(center)
+        .child(center_fill(&c, scale))
+        .child(div().relative().p(inset).child(inner))
         .into_any_element()
+}
+
+/// Border thickness, taken from the top-left corner tile so odd sheets still work.
+fn corner_inset(tl: &str, tr: &str, scale: Scale) -> Pixels {
+    let pick = get_tile(tl).or_else(|| get_tile(tr));
+    match pick {
+        Some((w, h, _)) => px((*w).max(*h) as f32 * scale.0),
+        None => scale.scale(8.0),
+    }
 }
 
 /// A single non-9-slice tile (icon, checkbox, toggle, slider thumb).

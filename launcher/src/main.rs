@@ -8,6 +8,7 @@ mod art;
 mod blocks;
 mod cli;
 mod cli_tools;
+mod yhl_pages;
 mod collection;
 mod console;
 mod console_page;
@@ -233,6 +234,8 @@ const LOG_LINES: usize = 2000;
 struct Launcher {
     theme: Theme,
     page: Page,
+    /// YHLMC 8-page UI state: selected game, shop tab, settings, parallax tick.
+    yhl: yhl_pages::State,
     /// How many times the page changed, for the page transition.
     switches: usize,
     content_scroll: Scrollbar,
@@ -526,6 +529,24 @@ struct Launcher {
 impl Launcher {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         yh::init(); // one-time sprite-sheet tile decode for the YHLMC 9-slice kit
+        // Parallax layers advance at 2 fps — enough to read as movement, cheap enough
+        // to leave the GPU idle the rest of the time.
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(500))
+                .await;
+            let ticked = this.update(cx, |this, cx| {
+                if !this.yhl.parallax {
+                    return;
+                }
+                this.yhl.anim = this.yhl.anim.wrapping_add(1);
+                cx.notify();
+            });
+            if ticked.is_err() {
+                break;
+            }
+        })
+        .detach();
         let (tx, rx) = channel();
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             this.theme = this.settings_theme(window);
@@ -596,6 +617,7 @@ impl Launcher {
             theme: crate::theme::from_settings(&settings, window.appearance()),
             page: Page::from_env(),
             switches: 0,
+            yhl: yhl_pages::State::default(),
             content_scroll: Scrollbar::default(),
             nav_strip: nav_strip::NavStrip::default(),
             settings_pane: gpui::ScrollHandle::new(),
@@ -5258,126 +5280,26 @@ fn progress_bar(fraction: Option<(f32, f32)>, t: &Theme) -> Div {
 impl Render for Launcher {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // ── YHLMC launcher UI (pixel-art, yhll_ui 9-slice) ──────────────────────
-        // Scale: hardcoded at 1.0 for now; Settings page will let the player pick 50/100/200%.
-        let scale = yh::Scale::ONE;
+        // Background first (it fills the window), then the top bar, the page, and
+        // the bottom bar stacked over it. See `yhl_pages.rs` for each page.
+        let background = self.yhl_background();
+        let top = self.yhl_top_bar(cx);
+        let body = self.yhl_body(cx);
+        let bottom = self.yhl_bottom_bar(cx);
 
-        // Top-bar buttons: click flips `self.page`.
-        let mut tabs: Vec<AnyElement> = Vec::new();
-        for (p, label, _icon) in Page::TOP_BAR.iter() {
-            let active = *p == self.page;
-            tabs.push(
-                div()
-                    .child(
-                        yh::button::button(yh::button::ButtonKind::Cube, *label,
-                            if active { gpui::rgb(0xffffff).into() } else { gpui::rgb(0x1a1a1a).into() }, scale)
-                    )
-                    .on_mouse_down_out(cx.listener(move |this, _: &MouseDownEvent, _, cx| {
-                        if this.page.canonical() != p.canonical() {
-                            this.page = *p;
-                            this.switches += 1;
-                            cx.notify();
-                        }
-                    }))
-                    .into_any_element()
-            );
-        }
-
-        // ── Root container: window-sized, stacked column ─────────────────────
         div()
             .size_full()
-            .flex()
-            .flex_col()
-            // Background: simple solid fill for now. Layered parallax pixel-art scene
-            // (Minecraft-style mountains, sky, clouds) is Phase 3 follow-up.
-            .bg(gpui::rgb(0x88bbff)) // placeholder light-blue sky
+            .relative()
+            .child(background)
             .child(
-                // ── Top bar ──────────────────────────────────────────────────
                 div()
+                    .size_full()
                     .flex()
-                    .items_center()
-                    .justify_start()
-                    .px(scale.scale(16.0))
-                    .py(scale.scale(10.0))
-                    .child(
-                        // YHLMC pixel-art wordmark (placeholder text for now;
-                        // will replace with yhll_ui icon tiles later).
-                        div()
-                            .child("YHLMC Launcher")
-                            .text_size(scale.scale(18.0))
-                            .text_color(gpui::rgb(0x1a1a1a))
-                    )
-                    .children(tabs),
+                    .flex_col()
+                    .child(top)
+                    .child(div().flex_1().min_h_0().relative().child(body))
+                    .child(bottom),
             )
-            .child(
-                // ── Page area (fills remaining space) ────────────────────────
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .relative()
-                    .child(self.yhl_content(cx))
-            )
-            .child(
-                // ── Bottom bar: account + start button ────────────────────────
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px(scale.scale(16.0))
-                    .py(scale.scale(10.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(scale.scale(8.0))
-                            .text_color(gpui::rgb(0x1a1a1a))
-                            .child("YooHoLand-User")
-                    )
-                    .child(
-                        yh::button::button(
-                            yh::button::ButtonKind::Cube,
-                            gpui::SharedString::from("启动游戏"),
-                            gpui::rgb(0x1a1a1a).into(),
-                            scale,
-                        )
-                    )
-            )
-    }
-}
-
-impl Launcher {
-    /// Content of the currently selected page. Each page is a placeholder for
-    /// now; they will be filled in one-by-one as we port the 8 YHLMC designs.
-    fn yhl_content(&mut self, _cx: &mut Context<Self>) -> AnyElement {
-        let scale = yh::Scale::ONE;
-        let title = match self.page.canonical() {
-            Page::Home => "首页",
-            Page::Games => "游戏",
-            Page::Shop => "充值",
-            Page::Account => "账号",
-            Page::Settings => "设置",
-            _ => unreachable!("canonical() maps legacy variants to canonical ones"),
-        };
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                yh::panel::panel(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap(scale.scale(12.0))
-                        .px(scale.scale(32.0))
-                        .py(scale.scale(24.0))
-                        .text_color(gpui::rgb(0x1a1a1a))
-                        .text_size(scale.scale(16.0))
-                        .child(format!("{title} — 敬请期待")),
-                    scale,
-                )
-            )
-            .into_any_element()
     }
 }
 

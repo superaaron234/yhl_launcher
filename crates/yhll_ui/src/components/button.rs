@@ -36,7 +36,6 @@ pub fn button(
             .flex()
             .items_center()
             .justify_center()
-            .size_full()
             .px(scale.scale(8.0))
             .py(scale.scale(4.0))
             .text_color(text_color)
