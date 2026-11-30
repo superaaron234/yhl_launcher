@@ -1,10 +1,20 @@
-//! Nine-slice tiling + single-tile helpers.
+//! Nine-slice rendering from the sprite sheet.
 //!
-//! GPUI 2 layout primitives are used directly — each corner / edge / center
-//! is a separate absolute-positioned `img` with no box-drawing overhead.
+//! Every visual element in the launcher comes from `assets/yhll_ui.png`, sliced
+//! with the rects in `assets/yhll_ui.json`:
 //!
-//! This module also performs the `init()` call that decodes and caches the
-//! sprite sheet once at startup.
+//! * `cube_*`        — bordered orange button (TL/TR/BL/BR/T/B/L/R/C, 8 px border)
+//! * `blank_cube_*`  — plain paper panel, same nine-slice layout
+//! * `tool_tip_*`    — tooltip, same layout, no pointer states
+//! * `option_box_yes/no_*` — 16×18 checkbox
+//! * `option_slider_yes/no` — 20×11 toggle switch
+//! * `slider_ttack` + `slider_thumb_*` — 56×11 track with a 10×11 thumb
+//! * `icon_*`        — 16 icons
+//!
+//! Paint order matters: centre → edges → corners → content. The centre tile is
+//! opaque, so anything drawn after it would be hidden.
+//!
+//! This module also decodes the sheet (once, at start-up) into a tile cache.
 
 use gpui::{
     div, img, prelude::*, px, AnyElement, IntoElement, ObjectFit, Pixels, RenderImage,
@@ -16,19 +26,21 @@ use crate::scaling::Scale;
 use crate::sheet::Sheet;
 use crate::tile::{Component, State};
 
-/// Cache: `(tile_width, tile_height, RenderImage)` for every named tile.
+/// `(tile width, tile height, image)` for every named tile.
 pub static mut TILE_CACHE: Option<HashMap<String, (u32, u32, Arc<RenderImage>)>> = None;
 
-// ─────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 // Initialisation
-// ─────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 
-/// Decode the sprite sheet PNG once and populate the tile cache.
+/// Decode the sprite sheet once. Safe to call more than once.
 ///
-/// Call this exactly once from `Launcher::new()` (or wherever your app starts).
+/// Never panics: this runs inside `Launcher::new`, which AppKit calls from
+/// `applicationDidFinishLaunching` — a panic there is converted to an
+/// Objective-C exception and aborts the process (`objc_exception_rethrow` →
+/// `std::terminate`). A broken sheet must degrade, not crash.
 pub fn init() {
-    let already_done = unsafe { TILE_CACHE.is_some() };
-    if already_done {
+    if unsafe { TILE_CACHE.is_some() } {
         return;
     }
     let cache = build_cache();
@@ -40,9 +52,6 @@ pub fn init() {
 fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
     let mut out: HashMap<String, (u32, u32, Arc<RenderImage>)> = HashMap::new();
 
-    // 1. Load the JSON manifest. A bad manifest must degrade to "no tiles", never panic:
-    //    init() runs from Launcher::new inside an ObjC callback, where a Rust panic is
-    //    converted into an uncaught NSException and aborts the whole app.
     let json_bytes = include_bytes!("../assets/yhll_ui.json");
     let sheet: Sheet = match std::str::from_utf8(json_bytes)
         .map_err(|e| e.to_string())
@@ -55,7 +64,6 @@ fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
         }
     };
 
-    // 2. Decode the PNG.
     let png_bytes = include_bytes!("../assets/yhll_ui.png");
     let rgba = match image::load_from_memory_with_format(png_bytes, image::ImageFormat::Png) {
         Ok(dynamic) => dynamic.to_rgba8(),
@@ -65,16 +73,14 @@ fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
         }
     };
 
-    // 3. Crop every tile. Skip empty or out-of-bounds entries — `get_pixel` panics
-    //    outside the image, and a panic here would abort the app.
-    let (img_w, img_h) = rgba.dimensions();
+    let (sheet_w, sheet_h) = rgba.dimensions();
     for (name, rect) in sheet.tiles() {
         if rect.w == 0 || rect.h == 0 {
             continue;
         }
-        if rect.x + rect.w > img_w || rect.y + rect.h > img_h {
+        if rect.x + rect.w > sheet_w || rect.y + rect.h > sheet_h {
             eprintln!(
-                "yhll_ui: tile {name} ({}x{} at {}, {}) exceeds the {img_w}x{img_h} sheet",
+                "yhll_ui: tile {name} ({}x{} at {}, {}) exceeds the {sheet_w}x{sheet_h} sheet",
                 rect.w, rect.h, rect.x, rect.y
             );
             continue;
@@ -83,29 +89,29 @@ fn build_cache() -> HashMap<String, (u32, u32, Arc<RenderImage>)> {
         let mut cropped = image::RgbaImage::new(rect.w, rect.h);
         for y in 0..rect.h {
             for x in 0..rect.w {
-                let pixel = rgba.get_pixel(rect.x + x, rect.y + y);
-                *cropped.get_pixel_mut(x, y) = *pixel;
+                *cropped.get_pixel_mut(x, y) = *rgba.get_pixel(rect.x + x, rect.y + y);
             }
         }
-        let frame = image::Frame::new(cropped);
-        let render = RenderImage::new([frame]);
+        let render = RenderImage::new([image::Frame::new(cropped)]);
         out.insert(name, (rect.w, rect.h, Arc::new(render)));
     }
 
     out
 }
 
-// ─────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 // Tile lookup
-// ─────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
 
-/// Look up a tile by name, returning a reference into the process-lifetime cache.
 fn get_tile(name: &str) -> Option<&'static (u32, u32, Arc<RenderImage>)> {
     unsafe {
-        let cache: *mut Option<HashMap<String, (u32, u32, Arc<RenderImage>)>> =
-            &mut TILE_CACHE;
-        (*cache).as_ref().and_then(|map| map.get(name)).map(|t| {
-            std::mem::transmute::<&(u32, u32, Arc<RenderImage>), &'static (u32, u32, Arc<RenderImage>)>(t)
+        let cache: *mut Option<HashMap<String, (u32, u32, Arc<RenderImage>)>> = &mut TILE_CACHE;
+        (*cache).as_ref().and_then(|map| map.get(name)).map(|tile| {
+            // The cache lives for the whole process, so widening the lifetime is sound.
+            std::mem::transmute::<
+                &(u32, u32, Arc<RenderImage>),
+                &'static (u32, u32, Arc<RenderImage>),
+            >(tile)
         })
     }
 }
@@ -118,8 +124,7 @@ fn tile_name(comp: Component, state: State, part: &str) -> String {
     }
 }
 
-/// Build a tile name for a *simple* component (no 9-slice suffix — used for
-/// checkboxes, icons, sliders, …).
+/// Tile name of a single-tile component (checkbox, toggle, thumb, track, icon).
 pub fn tile_name_simple(comp: Component, state: State) -> String {
     if comp.has_states() {
         format!("{}_{}", comp.as_str(), state.as_str())
@@ -128,37 +133,28 @@ pub fn tile_name_simple(comp: Component, state: State) -> String {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Individual tile renderers — each returns an absolute-positioned AnyElement
-// ─────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Tile painters
+// ─────────────────────────────────────────────────────────────────────────────
 
-/// Corner tile (fixed-size, no stretching).
 fn corner(name: &str, scale: Scale, top: bool, left: bool) -> AnyElement {
+    let mut wrapper = div().absolute();
+    wrapper = if top { wrapper.top_0() } else { wrapper.bottom_0() };
+    wrapper = if left { wrapper.left_0() } else { wrapper.right_0() };
+
     match get_tile(name) {
-        Some((w, h, image)) => {
-            let mut d = div().absolute();
-            if top {
-                d = d.top_0();
-            } else {
-                d = d.bottom_0();
-            }
-            if left {
-                d = d.left_0();
-            } else {
-                d = d.right_0();
-            }
-            d.child(
+        Some((w, h, image)) => wrapper
+            .child(
                 img(image.clone())
                     .flex_none()
                     .w(scale.scale(*w as f32))
-                    .h(scale.scale(*h as f32))
-            ).into_any_element()
-        }
-        None => div().into_any_element(),
+                    .h(scale.scale(*h as f32)),
+            )
+            .into_any_element(),
+        None => wrapper.into_any_element(),
     }
 }
 
-/// Edge tile — stretches along one axis only.
 fn edge_top(name: &str, scale: Scale) -> AnyElement {
     match get_tile(name) {
         Some((_, h, image)) => img(image.clone())
@@ -215,7 +211,7 @@ fn edge_right(name: &str, scale: Scale) -> AnyElement {
     }
 }
 
-fn center_fill(name: &str, _scale: Scale) -> AnyElement {
+fn centre_fill(name: &str) -> AnyElement {
     match get_tile(name) {
         Some((_, _, image)) => img(image.clone())
             .absolute()
@@ -229,61 +225,65 @@ fn center_fill(name: &str, _scale: Scale) -> AnyElement {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Public API
-// ─────────────────────────────────────────────────────────────────────────
+/// Border thickness on each side, straight from the sheet's edge tiles.
+fn insets(comp: Component, state: State, scale: Scale) -> (Pixels, Pixels, Pixels, Pixels) {
+    let size = |part: &str, horizontal: bool| -> f32 {
+        match get_tile(&tile_name(comp, state, part)) {
+            Some((w, h, _)) => {
+                if horizontal {
+                    *w as f32 * scale.0
+                } else {
+                    *h as f32 * scale.0
+                }
+            }
+            None => 8.0 * scale.0,
+        }
+    };
+    // (top, right, bottom, left)
+    (px(size("T", false)), px(size("R", true)), px(size("B", false)), px(size("L", true)))
+}
 
-/// Build a 9-slice UI panel from the sprite sheet.
-///
-/// `comp` selects which sprite ("cube", "blank_cube", "tool_tip", …).
-/// `state` picks the pointer state ("normal", "click", "noclick").
-/// `inner` is laid out in the stretched center region.
+// ─────────────────────────────────────────────────────────────────────────────
+// Public API
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Build a nine-slice box. `inner` is laid out in the stretched centre region.
 pub fn nine_slice(
     comp: Component,
     state: State,
     scale: Scale,
     inner: impl IntoElement,
 ) -> AnyElement {
-    let tl = tile_name(comp, state, "TL");
-    let tr = tile_name(comp, state, "TR");
-    let bl = tile_name(comp, state, "BL");
-    let br = tile_name(comp, state, "BR");
+    let c = tile_name(comp, state, "C");
     let t = tile_name(comp, state, "T");
     let b = tile_name(comp, state, "B");
     let l = tile_name(comp, state, "L");
     let r = tile_name(comp, state, "R");
-    let c = tile_name(comp, state, "C");
+    let tl = tile_name(comp, state, "TL");
+    let tr = tile_name(comp, state, "TR");
+    let bl = tile_name(comp, state, "BL");
+    let br = tile_name(comp, state, "BR");
 
-    // The content sits in normal flow so the box sizes to what it contains; the nine
-    // tiles are absolutely positioned and stretch to that size. Its padding keeps the
-    // content clear of the border.
-    let inset = corner_inset(&tl, &tr, scale);
+    let (top, right, bottom, left) = insets(comp, state, scale);
 
     div()
         .relative()
-        .child(corner(&tl, scale, true, true))
-        .child(corner(&tr, scale, true, false))
-        .child(corner(&bl, scale, false, true))
-        .child(corner(&br, scale, false, false))
+        // Centre first: it is opaque and everything else is drawn over it.
+        .child(centre_fill(&c))
         .child(edge_top(&t, scale))
         .child(edge_bottom(&b, scale))
         .child(edge_left(&l, scale))
         .child(edge_right(&r, scale))
-        .child(center_fill(&c, scale))
-        .child(div().relative().p(inset).child(inner))
+        .child(corner(&tl, scale, true, true))
+        .child(corner(&tr, scale, true, false))
+        .child(corner(&bl, scale, false, true))
+        .child(corner(&br, scale, false, false))
+        // Content sits in normal flow so the box sizes to it.
+        .child(div().relative().pt(top).pr(right).pb(bottom).pl(left).child(inner))
         .into_any_element()
 }
 
-/// Border thickness, taken from the top-left corner tile so odd sheets still work.
-fn corner_inset(tl: &str, tr: &str, scale: Scale) -> Pixels {
-    let pick = get_tile(tl).or_else(|| get_tile(tr));
-    match pick {
-        Some((w, h, _)) => px((*w).max(*h) as f32 * scale.0),
-        None => scale.scale(8.0),
-    }
-}
-
-/// A single non-9-slice tile (icon, checkbox, toggle, slider thumb).
+/// A single tile (icon, checkbox, toggle, slider thumb, slider track).
 pub fn single_tile(name: &str, scale: Scale) -> AnyElement {
     match get_tile(name) {
         Some((w, h, image)) => img(image.clone())
@@ -292,5 +292,23 @@ pub fn single_tile(name: &str, scale: Scale) -> AnyElement {
             .h(scale.scale(*h as f32))
             .into_any_element(),
         None => div().flex_none().into_any_element(),
+    }
+}
+
+/// Natural (unscaled) width/height of a tile, for layout maths.
+pub fn tile_size(name: &str) -> Option<(f32, f32)> {
+    get_tile(name).map(|(w, h, _)| (*w as f32, *h as f32))
+}
+
+/// One tile stretched to an explicit size (used for the slider track).
+pub fn stretched_tile(name: &str, width: Pixels, height: Pixels) -> AnyElement {
+    match get_tile(name) {
+        Some((_, _, image)) => img(image.clone())
+            .flex_none()
+            .w(width)
+            .h(height)
+            .object_fit(ObjectFit::Fill)
+            .into_any_element(),
+        None => div().flex_none().w(width).h(height).into_any_element(),
     }
 }

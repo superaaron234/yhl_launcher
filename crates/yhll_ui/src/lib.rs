@@ -36,6 +36,11 @@ pub use components::panel;
 pub use components::slider;
 pub use components::tooltip;
 
+// Re-export the types every caller needs, so pages can say `yh::State::Click`.
+pub use nine_slice::init;
+pub use scaling::Scale;
+pub use tile::{Component, Icon, Pos, State};
+
 // One-time initialization — call from App::new before rendering anything.
 pub use nine_slice::init;
 

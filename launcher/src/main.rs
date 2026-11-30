@@ -536,7 +536,7 @@ impl Launcher {
                 .timer(Duration::from_millis(500))
                 .await;
             let ticked = this.update(cx, |this, cx| {
-                if !this.yhl.parallax {
+                if this.yhl.anim_level == 0 || !this.yhl.bg_on {
                     return;
                 }
                 this.yhl.anim = this.yhl.anim.wrapping_add(1);
@@ -5279,13 +5279,15 @@ fn progress_bar(fraction: Option<(f32, f32)>, t: &Theme) -> Div {
 
 impl Render for Launcher {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // ── YHLMC launcher UI (pixel-art, yhll_ui 9-slice) ──────────────────────
-        // Background first (it fills the window), then the top bar, the page, and
-        // the bottom bar stacked over it. See `yhl_pages.rs` for each page.
+        // ── YHLMC launcher UI ───────────────────────────────────────────────────
+        // Landscape backdrop, then the wordmark strip, a left column of large
+        // sheet buttons, the page panel, and a status line. All controls are drawn
+        // from the player's sprite sheet (see `yhl_pages.rs`).
         let background = self.yhl_background();
-        let top = self.yhl_top_bar(cx);
+        let top = self.yhl_top_bar();
+        let side = self.yhl_side(cx);
         let body = self.yhl_body(cx);
-        let bottom = self.yhl_bottom_bar(cx);
+        let status = self.yhl_status();
 
         div()
             .size_full()
@@ -5297,8 +5299,18 @@ impl Render for Launcher {
                     .flex()
                     .flex_col()
                     .child(top)
-                    .child(div().flex_1().min_h_0().relative().child(body))
-                    .child(bottom),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .gap(px(14.))
+                            .px(px(18.))
+                            .pb(px(10.))
+                            .child(side)
+                            .child(div().flex_1().min_h_0().child(body)),
+                    )
+                    .child(status),
             )
     }
 }

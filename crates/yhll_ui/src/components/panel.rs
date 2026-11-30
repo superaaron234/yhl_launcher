@@ -1,16 +1,6 @@
-//! A 9-slice blank-cube panel. Used as the page container, card container,
-//! tooltip, or any other padded box in the launcher UI.
+//! Content panels.
+//!
+//! `panel()` and `framed_panel()` live next to the buttons they pair with, so
+//! this module only re-exports them to keep `yhll_ui::panel::panel(…)` valid.
 
-use gpui::{AnyElement, IntoElement};
-
-use crate::nine_slice::nine_slice;
-use crate::scaling::Scale;
-use crate::tile::{Component, State};
-
-pub fn panel(children: impl IntoElement, scale: Scale) -> AnyElement {
-    nine_slice(Component::BlankCube, State::Normal, scale, children)
-}
-
-pub fn cube_panel(children: impl IntoElement, scale: Scale) -> AnyElement {
-    nine_slice(Component::Cube, State::Normal, scale, children)
-}
+pub use super::button::{framed_panel, panel};

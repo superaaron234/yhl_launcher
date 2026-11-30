@@ -1,24 +1,27 @@
-//! Checkbox (yes/no option box) rendered as a single 16×16 tile.
+//! Checkboxes and toggle switches.
 
 use gpui::AnyElement;
 
-use crate::nine_slice::single_tile;
+use crate::nine_slice::{single_tile, tile_name_simple};
 use crate::scaling::Scale;
 use crate::tile::{Component, State};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CheckboxState {
-    Checked,
-    Unchecked,
-    Disabled,
+/// 16×18 checkbox: `option_box_yes_*` when on, `option_box_no_*` when off.
+pub fn checkbox(checked: bool, state: State, scale: Scale) -> AnyElement {
+    let comp = if checked {
+        Component::OptionBoxYes
+    } else {
+        Component::OptionBoxNo
+    };
+    single_tile(&tile_name_simple(comp, state), scale)
 }
 
-pub fn checkbox(state: CheckboxState, scale: Scale) -> AnyElement {
-    let (comp, tile_state) = match state {
-        CheckboxState::Checked => (Component::OptionBoxYes, State::Normal),
-        CheckboxState::Unchecked => (Component::OptionBoxNo, State::Normal),
-        CheckboxState::Disabled => (Component::OptionBoxNo, State::NoClick),
+/// 20×11 toggle switch.
+pub fn toggle(on: bool, state: State, scale: Scale) -> AnyElement {
+    let comp = if on {
+        Component::OptionSliderYes
+    } else {
+        Component::OptionSliderNo
     };
-    let name = crate::nine_slice::tile_name_simple(comp, tile_state);
-    single_tile(&name, scale)
+    single_tile(&tile_name_simple(comp, state), scale)
 }

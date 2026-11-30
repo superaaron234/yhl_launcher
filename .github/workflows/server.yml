@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: yhl-server (${{ matrix.os }})
+  check:
+    name: check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -37,3 +37,92 @@ jobs:
         run: cargo test --release
       - name: Version
         run: ./target/release/yhl-server --version
+
+  package:
+    name: package (${{ matrix.target }})
+    needs: check
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: macos-latest
+            target: macos-arm64
+    defaults:
+      run:
+        working-directory: crates/yhl_server
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/yhl_server
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          stage="dist/yhl-server-$version"
+          rm -rf dist
+          mkdir -p "$stage"
+          cp target/release/yhl-server "$stage/"
+          cp ../../LICENSE.JACL ../../LICENSE.JAPL "$stage/"
+          cp ../../README.md "$stage/README.md" || true
+          cat > "$stage/yhl-server.env.example" <<'EOF'
+          # Copy to /etc/yhl-server/env and edit before starting the service.
+          YHL_SERVER_ADDR=0.0.0.0:8080
+          YHL_DATA_DIR=/var/lib/yhl-server
+          YHL_SIGNING_KEY=/var/lib/yhl-server/signing.key
+          YHL_ADMIN_TOKEN=change-me
+          YHL_MS_CLIENT_ID=
+          YHL_SESSION_TTL_SECS=86400
+          YHL_MANDATORY_BELOW=
+          RUST_LOG=info
+          EOF
+          cat > "$stage/install.sh" <<'EOF'
+          #!/usr/bin/env bash
+          # Minimal installer for a Linux host.
+          set -euo pipefail
+          here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+          install -d /opt/yhl-server /var/lib/yhl-server /etc/yhl-server
+          install -m 0755 "$here/yhl-server" /opt/yhl-server/yhl-server
+          [ -f /etc/yhl-server/env ] || install -m 0640 "$here/yhl-server.env.example" /etc/yhl-server/env
+          if [ ! -f /var/lib/yhl-server/signing.key ]; then
+            /opt/yhl-server/yhl-server gen-key --out /var/lib/yhl-server/signing.key
+          fi
+          echo "installed; edit /etc/yhl-server/env then: systemctl enable --now yhl-server"
+          EOF
+          chmod +x "$stage/install.sh"
+          cat > "$stage/yhl-server.service" <<'EOF'
+          [Unit]
+          Description=YHLMC launcher backend
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          EnvironmentFile=/etc/yhl-server/env
+          ExecStart=/opt/yhl-server/yhl-server serve
+          User=yhl-server
+          Group=yhl-server
+          StateDirectory=yhl-server
+          Restart=on-failure
+          NoNewPrivileges=true
+          ProtectSystem=strict
+          ProtectHome=true
+          ReadWritePaths=/var/lib/yhl-server
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          (cd dist && tar -czf "yhl-server-$version-${{ matrix.target }}.tar.gz" "yhl-server-$version")
+          ls -l dist/*.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: yhl-server-${{ matrix.target }}
+          path: crates/yhl_server/dist/*.tar.gz
+          if-no-files-found: error
